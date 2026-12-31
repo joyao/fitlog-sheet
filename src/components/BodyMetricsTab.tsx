@@ -4,18 +4,22 @@ import React, { useMemo, useState } from 'react';
 import { Check, Edit3, Scale, Trash2, X } from 'lucide-react';
 import { computeBodyTrend, getTodayDateString } from '@/lib/analytics';
 import { clientApi } from '@/lib/client-api';
+import { TRANSLATIONS, type Locale } from '@/lib/i18n';
 import type { BodyMetricRecord, BootstrapPayload } from '@/lib/types';
 import { BodyTrendChart } from './Charts';
 
 export function BodyMetricsTab({
   data,
+  locale,
   onReload,
   onToast,
 }: {
   data: BootstrapPayload;
+  locale: Locale;
   onReload: () => Promise<void>;
   onToast: (msg: string) => void;
 }) {
+  const tb = TRANSLATIONS[locale].body;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [date, setDate] = useState(getTodayDateString());
   const [weight, setWeight] = useState('');
@@ -55,7 +59,7 @@ export function BodyMetricsTab({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!weight || Number(weight) <= 0) {
-      onToast('Enter a valid weight (kg)');
+      onToast(tb.toastInvalidWeight);
       return;
     }
     setSaving(true);
@@ -71,7 +75,7 @@ export function BodyMetricsTab({
       });
       await onReload();
       resetForm();
-      onToast(editingId ? 'Body metric updated' : 'Body metric logged');
+      onToast(editingId ? tb.toastUpdated : tb.toastSaved);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Failed to save entry');
     } finally {
@@ -91,56 +95,56 @@ export function BodyMetricsTab({
   };
 
   const handleDelete = async (m: BodyMetricRecord) => {
-    if (!window.confirm(`Delete body metric for ${m.date} (${m.weight_kg} kg)?`)) return;
+    if (!window.confirm(tb.confirmDelete(m.date, m.weight_kg))) return;
     await clientApi.deleteBodyMetric(m.id);
     await onReload();
-    onToast('Body metric deleted');
+    onToast(tb.toastDeleted);
   };
 
   return (
     <div className="stack">
       <div className="page-header">
         <div>
-          <h1>Body Weight &amp; Body Fat Trends</h1>
-          <p className="page-subtitle">
-            Track fasted weight, body fat %, skeletal muscle, and waist with a 7-day moving average
-          </p>
+          <h1>{tb.title}</h1>
+          <p className="page-subtitle">{tb.subtitle}</p>
         </div>
       </div>
 
       {latest && (
         <div className="grid-3">
           <div className="card">
-            <div className="kpi-label">Latest Weight / 7-Day Avg</div>
+            <div className="kpi-label">{tb.latestWeightCard}</div>
             <div className="kpi-value">
               {latest.weight_kg.toFixed(1)}
               <span className="kpi-unit">kg</span>
             </div>
             <div className="card-meta tabular" style={{ marginTop: '0.35rem' }}>
-              7d avg {latest.weight_ma7.toFixed(2)} kg · Goal {data.goals.target_weight_kg} kg
+              {tb.avg7dPrefix} {latest.weight_ma7.toFixed(2)} kg · {tb.goalPrefix}{' '}
+              {data.goals.target_weight_kg} kg
             </div>
           </div>
 
           <div className="card">
-            <div className="kpi-label">Latest Body Fat / 7-Day Avg</div>
+            <div className="kpi-label">{tb.latestBfCard}</div>
             <div className="kpi-value" style={{ color: 'var(--metric-bodyfat)' }}>
               {latest.body_fat_pct !== null ? latest.body_fat_pct.toFixed(1) : '—'}
               <span className="kpi-unit">%</span>
             </div>
             <div className="card-meta tabular" style={{ marginTop: '0.35rem' }}>
-              7d avg {latest.body_fat_ma7 !== null ? `${latest.body_fat_ma7.toFixed(2)}%` : '—'} ·
-              Goal {data.goals.target_body_fat_pct}%
+              {tb.avg7dPrefix}{' '}
+              {latest.body_fat_ma7 !== null ? `${latest.body_fat_ma7.toFixed(2)}%` : '—'} ·{' '}
+              {tb.goalPrefix} {data.goals.target_body_fat_pct}%
             </div>
           </div>
 
           <div className="card">
-            <div className="kpi-label">Skeletal Muscle (Latest)</div>
+            <div className="kpi-label">{tb.latestMuscleCard}</div>
             <div className="kpi-value">
               {latest.muscle_kg !== null ? latest.muscle_kg.toFixed(1) : '—'}
               <span className="kpi-unit">kg</span>
             </div>
             <div className="card-meta" style={{ marginTop: '0.35rem' }}>
-              Logged on {latest.date}
+              {tb.loggedOn} {latest.date}
             </div>
           </div>
         </div>
@@ -155,23 +159,23 @@ export function BodyMetricsTab({
                 className={`pill-btn ${chartMetric === 'weight' ? 'active' : ''}`}
                 onClick={() => setChartMetric('weight')}
               >
-                Weight (kg)
+                {tb.tabWeight}
               </button>
               <button
                 type="button"
                 className={`pill-btn ${chartMetric === 'bodyFat' ? 'active' : ''}`}
                 onClick={() => setChartMetric('bodyFat')}
               >
-                Body Fat (%)
+                {tb.tabBodyFat}
               </button>
             </div>
 
             <div className="pill-group">
               {[
-                { label: '14d', val: 14 },
-                { label: '30d', val: 30 },
-                { label: '90d', val: 90 },
-                { label: 'All', val: 0 },
+                { label: tb.range14, val: 14 },
+                { label: tb.range30, val: 30 },
+                { label: tb.range90, val: 90 },
+                { label: tb.rangeAll, val: 0 },
               ].map((r) => (
                 <button
                   key={r.val}
@@ -193,24 +197,25 @@ export function BodyMetricsTab({
                 ? data.goals.target_weight_kg
                 : data.goals.target_body_fat_pct
             }
+            locale={locale}
           />
         </section>
 
         <section className="card">
           <div className="card-header">
             <h2 className="card-title">
-              <Scale size={18} /> {editingId ? 'Edit Weigh-in' : 'Log Today’s Weigh-in'}
+              <Scale size={18} /> {editingId ? tb.editTitle : tb.newTitle}
             </h2>
             {editingId && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={resetForm}>
-                <X size={15} /> Cancel
+                <X size={15} /> {tb.cancel}
               </button>
             )}
           </div>
 
           <form onSubmit={handleSubmit} className="stack-sm">
             <div className="field">
-              <label htmlFor="bm-date">Date</label>
+              <label htmlFor="bm-date">{tb.date}</label>
               <input
                 id="bm-date"
                 type="date"
@@ -223,7 +228,7 @@ export function BodyMetricsTab({
 
             <div className="form-grid-2">
               <div className="field">
-                <label htmlFor="bm-weight">Weight (kg) *</label>
+                <label htmlFor="bm-weight">{tb.weightLabel}</label>
                 <input
                   id="bm-weight"
                   type="number"
@@ -231,14 +236,14 @@ export function BodyMetricsTab({
                   min="20"
                   max="300"
                   className="input tabular"
-                  placeholder="e.g. 69.8"
+                  placeholder={tb.weightPlaceholder}
                   value={weight}
                   onChange={(e) => setWeight(e.target.value)}
                   required
                 />
               </div>
               <div className="field">
-                <label htmlFor="bm-bf">Body Fat (%)</label>
+                <label htmlFor="bm-bf">{tb.bfLabel}</label>
                 <input
                   id="bm-bf"
                   type="number"
@@ -246,7 +251,7 @@ export function BodyMetricsTab({
                   min="3"
                   max="65"
                   className="input tabular"
-                  placeholder="e.g. 17.0"
+                  placeholder={tb.bfPlaceholder}
                   value={bodyFat}
                   onChange={(e) => setBodyFat(e.target.value)}
                 />
@@ -255,27 +260,27 @@ export function BodyMetricsTab({
 
             <div className="form-grid-2">
               <div className="field">
-                <label htmlFor="bm-muscle">Muscle Mass (kg)</label>
+                <label htmlFor="bm-muscle">{tb.muscleLabel}</label>
                 <input
                   id="bm-muscle"
                   type="number"
                   step="0.1"
                   min="10"
                   className="input tabular"
-                  placeholder="Optional, e.g. 33.9"
+                  placeholder={tb.musclePlaceholder}
                   value={muscle}
                   onChange={(e) => setMuscle(e.target.value)}
                 />
               </div>
               <div className="field">
-                <label htmlFor="bm-waist">Waist (cm)</label>
+                <label htmlFor="bm-waist">{tb.waistLabel}</label>
                 <input
                   id="bm-waist"
                   type="number"
                   step="0.1"
                   min="40"
                   className="input tabular"
-                  placeholder="Optional, e.g. 81.5"
+                  placeholder={tb.waistPlaceholder}
                   value={waist}
                   onChange={(e) => setWaist(e.target.value)}
                 />
@@ -283,11 +288,11 @@ export function BodyMetricsTab({
             </div>
 
             <div className="field">
-              <label htmlFor="bm-notes">Notes</label>
+              <label htmlFor="bm-notes">{tb.notesLabel}</label>
               <input
                 id="bm-notes"
                 className="input"
-                placeholder="e.g. Fasted morning weigh-in"
+                placeholder={tb.notesPlaceholder}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
@@ -300,7 +305,7 @@ export function BodyMetricsTab({
               disabled={saving}
             >
               <Check size={16} />
-              {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Save Weigh-in'}
+              {saving ? tb.saving : editingId ? tb.saveChanges : tb.saveEntry}
             </button>
           </form>
         </section>
@@ -308,21 +313,21 @@ export function BodyMetricsTab({
 
       <section className="card">
         <div className="card-header">
-          <h2 className="card-title">History ({sortedDesc.length} entries)</h2>
+          <h2 className="card-title">{tb.historyTitle(sortedDesc.length)}</h2>
         </div>
 
         <div className="table-wrap">
           <table className="data-table">
             <thead>
               <tr>
-                <th>Date</th>
-                <th>Weight</th>
-                <th>Delta</th>
-                <th>Body Fat</th>
-                <th>Muscle</th>
-                <th>Waist</th>
-                <th>Notes</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
+                <th>{tb.colDate}</th>
+                <th>{tb.colWeight}</th>
+                <th>{tb.colDelta}</th>
+                <th>{tb.colBodyFat}</th>
+                <th>{tb.colMuscle}</th>
+                <th>{tb.colWaist}</th>
+                <th>{tb.colNotes}</th>
+                <th style={{ textAlign: 'right' }}>{tb.colActions}</th>
               </tr>
             </thead>
             <tbody>

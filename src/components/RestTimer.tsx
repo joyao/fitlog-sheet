@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, Timer, Volume2, VolumeX } from 'lucide-react';
+import { TRANSLATIONS, type Locale } from '@/lib/i18n';
 
 function playCompletionBeep() {
   try {
@@ -27,7 +28,8 @@ function playCompletionBeep() {
   }
 }
 
-export function RestTimer() {
+export function RestTimer({ locale = 'en' }: { locale?: Locale }) {
+  const tt = TRANSLATIONS[locale].timer;
   const [preset, setPreset] = useState(90);
   const [remaining, setRemaining] = useState(90);
   const [running, setRunning] = useState(false);
@@ -67,14 +69,14 @@ export function RestTimer() {
     <div className="card" id="rest-timer-card">
       <div className="card-header" style={{ marginBottom: '0.75rem' }}>
         <h3 className="card-title">
-          <Timer size={17} /> Rest Timer
+          <Timer size={17} /> {tt.title}
         </h3>
         <button
           type="button"
           className="btn-icon"
           onClick={() => setSoundOn((v) => !v)}
-          title={soundOn ? 'Mute alert chime' : 'Enable alert chime'}
-          aria-label="Toggle alert sound"
+          title={soundOn ? tt.mute : tt.unmute}
+          aria-label={soundOn ? tt.mute : tt.unmute}
         >
           {soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
         </button>
@@ -104,7 +106,7 @@ export function RestTimer() {
             }}
           >
             {running ? <Pause size={15} /> : <Play size={15} />}
-            {running ? 'Pause' : 'Start'}
+            {running ? tt.pause : tt.start}
           </button>
           <button
             type="button"
@@ -113,7 +115,7 @@ export function RestTimer() {
               setRunning(false);
               setRemaining(preset);
             }}
-            aria-label="Reset timer"
+            aria-label={tt.reset}
           >
             <RotateCcw size={15} />
           </button>

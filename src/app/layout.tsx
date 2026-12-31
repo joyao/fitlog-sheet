@@ -1,11 +1,18 @@
 import type { Metadata, Viewport } from 'next';
-import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { JetBrains_Mono, Noto_Sans_TC, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
   variable: '--font-sans-latin',
+  display: 'swap',
+});
+
+const notoSansTC = Noto_Sans_TC({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans-tc',
   display: 'swap',
 });
 
@@ -19,7 +26,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: 'FitLog Sheet — AI Meal, Strength & Body Metrics Tracker',
   description:
-    'Track nutrition with Gemini AI meal photo & text analysis, log detailed strength training sets, monitor 7-day moving average weight & body fat, and sync everything to Google Sheets.',
+    'Bilingual (English / Traditional Chinese) nutrition, Gemini AI meal photo analysis, strength training sets, and body composition tracker synced with Google Sheets.',
 };
 
 export const viewport: Viewport = {
@@ -37,7 +44,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
+      className={`${plusJakarta.variable} ${notoSansTC.variable} ${jetbrainsMono.variable}`}
     >
       <body>{children}</body>
     </html>

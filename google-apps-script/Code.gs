@@ -416,7 +416,18 @@ function analyzeMealWithGemini(p) {
     if (m) parts.push({ inline_data: { mime_type: m[1], data: m[2] } });
   }
 
-  let prompt = 'You are a pragmatic registered dietitian. Estimate calories (kcal) and macros (protein_g, carbs_g, fat_g in grams) for the meal below. Return strict JSON matching: {"name":"","meal_type":"lunch","items":[{"name":"","portion":"","calories":0,"protein_g":0,"carbs_g":0,"fat_g":0}],"calories":0,"protein_g":0,"carbs_g":0,"fat_g":0,"confidence":"medium","notes":""}.\n';
+  const langRule = p.locale === 'zh-TW'
+    ? 'Respond with natural Traditional Chinese (Taiwan) dish names, portions, and notes.'
+    : 'Respond with clear English dish names, portions, and notes.';
+
+  const chineseCuisineGuide =
+    'You specialize in Chinese & Taiwanese everyday cuisine (bento boxes, cafeteria buffets, stir-fries, braised dishes/luwei, dumplings, noodle soups, hotpot, convenience store meals, tea drinks). ' +
+    'Account realistically for hidden restaurant stir-fry oil (~5-10g oil per dish unless noted home-cooked/light oil), braising sauces/cornstarch glazes, fried breading/chicken skin, rice bowl sizes (~200-220g cooked rice = ~280 kcal), and soup oil.';
+
+  let prompt = 'You are a pragmatic registered dietitian. ' + chineseCuisineGuide + ' ' + langRule + ' Estimate calories (kcal) and macros (protein_g, carbs_g, fat_g in grams) for the meal below. Ensure total calories and macros equal the sum of items. Return strict JSON matching: {"name":"","meal_type":"lunch","items":[{"name":"","portion":"","calories":0,"protein_g":0,"carbs_g":0,"fat_g":0}],"calories":0,"protein_g":0,"carbs_g":0,"fat_g":0,"confidence":"medium","notes":""}.\n';
+  if (p.presetPrompts && p.presetPrompts.length) {
+    prompt += 'Selected cuisine analysis context:\n- ' + p.presetPrompts.join('\n- ') + '\n';
+  }
   if (p.previousResult && p.refinement) {
     prompt += 'Previous JSON estimate: ' + JSON.stringify(p.previousResult) + '\nUser adjustment note: "' + p.refinement + '". Recalculate only affected items and return the updated complete JSON.';
   } else {

@@ -19,6 +19,7 @@ import {
 } from '@/lib/analytics';
 import { clientApi, resolvePhotoSrc } from '@/lib/client-api';
 import { compressImageFileToDataUrl } from '@/lib/client-image';
+import { TRANSLATIONS, type Locale } from '@/lib/i18n';
 import type {
   BootstrapPayload,
   MealAnalysisResult,
@@ -29,30 +30,26 @@ import type {
   MealType,
 } from '@/lib/types';
 
-const MEAL_TYPES: Array<{ value: MealType; label: string }> = [
-  { value: 'breakfast', label: 'Breakfast' },
-  { value: 'lunch', label: 'Lunch' },
-  { value: 'dinner', label: 'Dinner' },
-  { value: 'snack', label: 'Snack' },
-];
-
-const QUICK_REFINEMENTS = [
-  'Half rice',
-  'No sauce',
-  'Skinless',
-  'Light oil',
-  'Add 1 boiled egg',
-];
-
 export function MealsTab({
   data,
+  locale,
   onReload,
   onToast,
 }: {
   data: BootstrapPayload;
+  locale: Locale;
   onReload: () => Promise<void>;
   onToast: (msg: string) => void;
 }) {
+  const t = TRANSLATIONS[locale];
+  const tm = t.meals;
+  const mealTypes: Array<{ value: MealType; label: string }> = [
+    { value: 'breakfast', label: t.mealTypes.breakfast },
+    { value: 'lunch', label: t.mealTypes.lunch },
+    { value: 'dinner', label: t.mealTypes.dinner },
+    { value: 'snack', label: t.mealTypes.snack },
+  ];
+
   const [selectedDate, setSelectedDate] = useState(getTodayDateString());
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -60,6 +57,7 @@ export function MealsTab({
   const [mealTime, setMealTime] = useState(getCurrentTimeString());
   const [mealType, setMealType] = useState<MealType>('lunch');
   const [description, setDescription] = useState('');
+  const [selectedPresetIds, setSelectedPresetIds] = useState<string[]>(['bento']);
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
   const [existingPhotoRef, setExistingPhotoRef] = useState<string>('');
   const [removePhoto, setRemovePhoto] = useState(false);
@@ -93,6 +91,20 @@ export function MealsTab({
   const dayNutrition = useMemo(
     () => getDailyNutrition(data.meals, selectedDate),
     [data.meals, selectedDate],
+  );
+
+  const togglePreset = (id: string) => {
+    setSelectedPresetIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const activePresetPrompts = useMemo(
+    () =>
+      tm.cuisinePresets
+        .filter((p) => selectedPresetIds.includes(p.id))
+        .map((p) => p.prompt),
+    [tm.cuisinePresets, selectedPresetIds],
   );
 
   const resetForm = () => {
@@ -143,8 +155,8 @@ export function MealsTab({
   };
 
   const handleAnalyze = async () => {
-    if (!photoDataUrl && !description.trim()) {
-      onToast('Upload a meal photo or type a description first (e.g. "soy milk + 2 boiled eggs")');
+    if (!photoDataUrl && !description.trim() && activePresetPrompts.length === 0) {
+      onToast(tm.toastNeedInput);
       return;
     }
     setAiLoading(true);
@@ -153,13 +165,11 @@ export function MealsTab({
         imageDataUrl: photoDataUrl,
         description,
         mealType,
+        locale,
+        presetPrompts: activePresetPrompts,
       });
       applyAiResult(result, Boolean(photoDataUrl));
-      onToast(
-        result.ai_mode === 'gemini'
-          ? 'Gemini analysis complete — review or refine before saving'
-          : 'Demo AI estimate ready — tweak or save below',
-      );
+      onToast(result.ai_mode === 'gemini' ? tm.toastGeminiDone : tm.toastDemoDone);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'AI analysis failed');
     } finally {
@@ -177,10 +187,12 @@ export function MealsTab({
         mealType,
         previousResult: aiResult,
         refinement: promptText,
+        locale,
+        presetPrompts: activePresetPrompts,
       });
       applyAiResult(result, Boolean(photoDataUrl));
       setRefinementText('');
-      onToast(`Recalculated with "${promptText}"`);
+      onToast(tm.toastRefined(promptText));
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Recalculation failed');
     } finally {
@@ -191,7 +203,7 @@ export function MealsTab({
   const handleSaveMeal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      onToast('Enter a meal name (or run AI analysis first)');
+      onToast(tm.toastNeedName);
       return;
     }
     setSaving(true);
@@ -228,7 +240,7 @@ export function MealsTab({
       setSelectedDate(mealDate);
       await onReload();
       resetForm();
-      onToast(editingId ? 'Meal updated' : 'Meal saved');
+      onToast(editingId ? tm.toastUpdated : tm.toastSaved);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Failed to save meal');
     } finally {
@@ -247,7 +259,7 @@ export function MealsTab({
         items: [
           {
             name: tpl.name,
-            portion: 'Saved preset',
+            portion: '1',
             calories: tpl.calories,
             protein_g: tpl.protein_g,
             carbs_g: tpl.carbs_g,
@@ -262,7 +274,7 @@ export function MealsTab({
         source: 'template',
       });
       await onReload();
-      onToast(`Logged "${tpl.name}"`);
+      onToast(tm.toastQuickLogged(tpl.name));
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Quick log failed');
     } finally {
@@ -273,7 +285,7 @@ export function MealsTab({
   const handleDeleteTemplate = async (id: string) => {
     await clientApi.deleteMealTemplate(id);
     await onReload();
-    onToast('Removed favorite meal');
+    onToast(tm.toastFavoriteRemoved);
   };
 
   const startEditMeal = (meal: MealRecord) => {
@@ -297,13 +309,11 @@ export function MealsTab({
   };
 
   const handleDeleteMeal = async (meal: MealRecord) => {
-    if (!window.confirm(`Delete "${meal.name}"? This also removes the corresponding row.`)) {
-      return;
-    }
+    if (!window.confirm(tm.confirmDelete(meal.name))) return;
     try {
       await clientApi.deleteMeal(meal.id);
       await onReload();
-      onToast('Meal deleted');
+      onToast(tm.toastDeleted);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Failed to delete meal');
     }
@@ -313,17 +323,15 @@ export function MealsTab({
     <div className="stack">
       <div className="page-header">
         <div>
-          <h1>Meals &amp; AI Photo Analysis</h1>
-          <p className="page-subtitle">
-            Snap a photo or describe your meal for Gemini macro estimates, refine in one sentence, or quick-log favorites
-          </p>
+          <h1>{tm.title}</h1>
+          <p className="page-subtitle">{tm.subtitle}</p>
         </div>
         <div className="row">
           <label
             htmlFor="meal-filter-date"
             style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}
           >
-            Date
+            {tm.dateFilter}
           </label>
           <input
             id="meal-filter-date"
@@ -343,11 +351,11 @@ export function MealsTab({
         <section className="card">
           <div className="card-header">
             <h2 className="card-title">
-              <Sparkles size={18} /> {editingId ? 'Edit Meal Entry' : 'Log Meal (AI Photo / Text / Manual)'}
+              <Sparkles size={18} /> {editingId ? tm.editTitle : tm.newTitle}
             </h2>
             {editingId && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={resetForm}>
-                <X size={15} /> Cancel
+                <X size={15} /> {tm.cancel}
               </button>
             )}
           </div>
@@ -355,13 +363,11 @@ export function MealsTab({
           <form onSubmit={handleSaveMeal} className="stack-sm">
             <div className="surface-inset stack-sm">
               <div className="row-between">
-                <strong style={{ fontSize: '0.88rem' }}>
-                  1. Upload Photo or Describe Meal
-                </strong>
+                <strong style={{ fontSize: '0.88rem' }}>{tm.step1Title}</strong>
                 <span className="tag">
                   {data.status.aiMode === 'gemini'
                     ? `Gemini (${data.status.geminiModel})`
-                    : 'Demo AI'}
+                    : tm.demoAiTag}
                 </span>
               </div>
 
@@ -396,7 +402,7 @@ export function MealsTab({
                       className="btn btn-secondary btn-sm"
                       onClick={() => fileInputRef.current?.click()}
                     >
-                      Replace
+                      {tm.replacePhoto}
                     </button>
                     <button
                       type="button"
@@ -422,21 +428,41 @@ export function MealsTab({
                   }}
                 >
                   <Camera size={24} style={{ color: 'var(--accent)', marginBottom: '0.35rem' }} />
-                  <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>
-                    Tap to snap or choose a meal photo
-                  </div>
+                  <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{tm.dropzoneTitle}</div>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                    Auto-compressed before upload · Or skip photo and type text below
+                    {tm.dropzoneSub}
                   </div>
                 </div>
               )}
 
+              <div className="stack-sm" style={{ gap: '0.45rem' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  {tm.cuisinePresetLabel}
+                </div>
+                <div className="row-wrap" style={{ gap: '0.4rem' }}>
+                  {tm.cuisinePresets.map((preset) => {
+                    const active = selectedPresetIds.includes(preset.id);
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        className={`chip-btn ${active ? 'active' : ''}`}
+                        onClick={() => togglePreset(preset.id)}
+                        title={preset.prompt}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="field">
-                <label htmlFor="meal-ai-desc">Text Description or Note (optional)</label>
+                <label htmlFor="meal-ai-desc">{tm.descLabel}</label>
                 <input
                   id="meal-ai-desc"
                   className="input"
-                  placeholder='e.g. "unsweetened soy milk + 2 boiled eggs" or "chicken bento, half rice"'
+                  placeholder={tm.descPlaceholder}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />
@@ -450,7 +476,7 @@ export function MealsTab({
                 onClick={handleAnalyze}
               >
                 {aiLoading ? <Loader2 size={16} className="spin" /> : <Sparkles size={16} />}
-                {aiLoading ? 'Analyzing...' : 'Analyze Calories & Macros with AI'}
+                {aiLoading ? tm.analyzing : tm.analyzeBtn}
               </button>
             </div>
 
@@ -460,19 +486,19 @@ export function MealsTab({
                 style={{ borderLeft: '3px solid var(--accent)' }}
               >
                 <div className="row-between">
-                  <strong style={{ fontSize: '0.88rem' }}>AI Item Breakdown</strong>
+                  <strong style={{ fontSize: '0.88rem' }}>{tm.breakdownTitle}</strong>
                   <span className="tag tag-accent">
-                    Confidence: {aiResult.confidence}
+                    {tm.confidence}: {tm.confidenceLevels[aiResult.confidence]}
                   </span>
                 </div>
                 <div className="table-wrap">
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th>Item</th>
-                        <th>Portion</th>
+                        <th>{tm.colItem}</th>
+                        <th>{tm.colPortion}</th>
                         <th>kcal</th>
-                        <th>P / C / F (g)</th>
+                        <th>{tm.colMacros}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -495,10 +521,10 @@ export function MealsTab({
                   style={{ paddingTop: '0.35rem', borderTop: '1px solid var(--border-subtle)' }}
                 >
                   <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                    Need an adjustment? Refine in one line:
+                    {tm.refinePrompt}
                   </div>
                   <div className="row-wrap">
-                    {QUICK_REFINEMENTS.map((chip) => (
+                    {tm.refineChips.map((chip) => (
                       <button
                         key={chip}
                         type="button"
@@ -514,7 +540,7 @@ export function MealsTab({
                     <input
                       id="meal-refine-input"
                       className="input"
-                      placeholder='e.g. "only ate half the rice, no dressing"'
+                      placeholder={tm.refinePlaceholder}
                       value={refinementText}
                       onChange={(e) => setRefinementText(e.target.value)}
                     />
@@ -525,7 +551,7 @@ export function MealsTab({
                       disabled={aiLoading || !refinementText.trim()}
                       onClick={() => handleRefine()}
                     >
-                      <RefreshCw size={15} /> Recalculate
+                      <RefreshCw size={15} /> {tm.recalculate}
                     </button>
                   </div>
                 </div>
@@ -534,7 +560,7 @@ export function MealsTab({
 
             <div className="form-grid-3">
               <div className="field">
-                <label htmlFor="meal-date">Date</label>
+                <label htmlFor="meal-date">{tm.date}</label>
                 <input
                   id="meal-date"
                   type="date"
@@ -545,7 +571,7 @@ export function MealsTab({
                 />
               </div>
               <div className="field">
-                <label htmlFor="meal-time">Time</label>
+                <label htmlFor="meal-time">{tm.time}</label>
                 <input
                   id="meal-time"
                   type="time"
@@ -556,16 +582,16 @@ export function MealsTab({
                 />
               </div>
               <div className="field">
-                <label htmlFor="meal-type">Meal</label>
+                <label htmlFor="meal-type">{tm.mealType}</label>
                 <select
                   id="meal-type"
                   className="select"
                   value={mealType}
                   onChange={(e) => setMealType(e.target.value as MealType)}
                 >
-                  {MEAL_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
+                  {mealTypes.map((mt) => (
+                    <option key={mt.value} value={mt.value}>
+                      {mt.label}
                     </option>
                   ))}
                 </select>
@@ -573,11 +599,11 @@ export function MealsTab({
             </div>
 
             <div className="field">
-              <label htmlFor="meal-name">Meal Name</label>
+              <label htmlFor="meal-name">{tm.mealName}</label>
               <input
                 id="meal-name"
                 className="input"
-                placeholder="e.g. Grilled Chicken & Purple Rice Bento"
+                placeholder={tm.mealNamePlaceholder}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -586,7 +612,7 @@ export function MealsTab({
 
             <div className="form-grid-4">
               <div className="field">
-                <label htmlFor="meal-cal">Calories (kcal)</label>
+                <label htmlFor="meal-cal">{tm.calories}</label>
                 <input
                   id="meal-cal"
                   type="number"
@@ -599,7 +625,7 @@ export function MealsTab({
                 />
               </div>
               <div className="field">
-                <label htmlFor="meal-protein">Protein (g)</label>
+                <label htmlFor="meal-protein">{tm.protein}</label>
                 <input
                   id="meal-protein"
                   type="number"
@@ -612,7 +638,7 @@ export function MealsTab({
                 />
               </div>
               <div className="field">
-                <label htmlFor="meal-carbs">Carbs (g)</label>
+                <label htmlFor="meal-carbs">{tm.carbs}</label>
                 <input
                   id="meal-carbs"
                   type="number"
@@ -625,7 +651,7 @@ export function MealsTab({
                 />
               </div>
               <div className="field">
-                <label htmlFor="meal-fat">Fat (g)</label>
+                <label htmlFor="meal-fat">{tm.fat}</label>
                 <input
                   id="meal-fat"
                   type="number"
@@ -640,11 +666,11 @@ export function MealsTab({
             </div>
 
             <div className="field">
-              <label htmlFor="meal-notes">Notes</label>
+              <label htmlFor="meal-notes">{tm.notes}</label>
               <input
                 id="meal-notes"
                 className="input"
-                placeholder="Optional satiety, sauce, or portion notes"
+                placeholder={tm.notesPlaceholder}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
@@ -661,7 +687,7 @@ export function MealsTab({
                     checked={saveAsTemplate}
                     onChange={(e) => setSaveAsTemplate(e.target.checked)}
                   />
-                  Also save to Favorites
+                  {tm.saveAsFavorite}
                 </label>
               ) : (
                 <span />
@@ -674,7 +700,7 @@ export function MealsTab({
                 disabled={saving}
               >
                 <Check size={16} />
-                {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Save Meal'}
+                {saving ? tm.saving : editingId ? tm.saveChanges : tm.saveMeal}
               </button>
             </div>
           </form>
@@ -683,19 +709,23 @@ export function MealsTab({
         <div className="stack">
           <section className="card">
             <div className="card-header" style={{ marginBottom: '0.75rem' }}>
-              <h2 className="card-title">{selectedDate} Totals</h2>
-              <span className="card-meta">{dayNutrition.count} meals</span>
+              <h2 className="card-title">
+                {selectedDate} {tm.totalsSuffix}
+              </h2>
+              <span className="card-meta">
+                {dayNutrition.count} {tm.mealsCountUnit}
+              </span>
             </div>
             <div className="form-grid-2" style={{ gap: '0.85rem' }}>
               <div>
-                <div className="kpi-label">Calories</div>
+                <div className="kpi-label">{tm.calories}</div>
                 <div className="kpi-value" style={{ fontSize: '1.6rem' }}>
                   {dayNutrition.calories}
                   <span className="kpi-unit">/ {data.goals.daily_calories}</span>
                 </div>
               </div>
               <div>
-                <div className="kpi-label">Protein</div>
+                <div className="kpi-label">{t.overview.protein}</div>
                 <div
                   className="kpi-value"
                   style={{ fontSize: '1.6rem', color: 'var(--macro-protein)' }}
@@ -705,7 +735,7 @@ export function MealsTab({
                 </div>
               </div>
               <div>
-                <div className="kpi-label">Carbs</div>
+                <div className="kpi-label">{t.overview.carbs}</div>
                 <div className="tabular" style={{ fontWeight: 700, fontSize: '1.15rem' }}>
                   {dayNutrition.carbs_g}g{' '}
                   <span style={{ fontWeight: 400, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
@@ -714,7 +744,7 @@ export function MealsTab({
                 </div>
               </div>
               <div>
-                <div className="kpi-label">Fat</div>
+                <div className="kpi-label">{t.overview.fat}</div>
                 <div className="tabular" style={{ fontWeight: 700, fontSize: '1.15rem' }}>
                   {dayNutrition.fat_g}g{' '}
                   <span style={{ fontWeight: 400, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
@@ -728,14 +758,12 @@ export function MealsTab({
           <section className="card">
             <div className="card-header">
               <h2 className="card-title">
-                <Bookmark size={17} /> Favorite Meals
+                <Bookmark size={17} /> {tm.favoritesTitle}
               </h2>
-              <span className="card-meta">One-tap log, zero AI cost</span>
+              <span className="card-meta">{tm.favoritesMeta}</span>
             </div>
             {data.mealTemplates.length === 0 ? (
-              <p className="card-meta">
-                No favorite meals yet. Check &quot;Also save to Favorites&quot; when logging a meal.
-              </p>
+              <p className="card-meta">{tm.noFavorites}</p>
             ) : (
               <div className="stack-sm">
                 {data.mealTemplates.map((tpl) => (
@@ -753,7 +781,7 @@ export function MealsTab({
                         disabled={saving}
                         onClick={() => handleQuickLogTemplate(tpl)}
                       >
-                        + Log
+                        {tm.quickLogBtn}
                       </button>
                       <button
                         type="button"
@@ -775,13 +803,15 @@ export function MealsTab({
 
       <section className="card">
         <div className="card-header">
-          <h2 className="card-title">{selectedDate} Meal Log</h2>
-          <span className="card-meta">Tap any photo to enlarge</span>
+          <h2 className="card-title">
+            {selectedDate} {tm.logListSuffix}
+          </h2>
+          <span className="card-meta">{tm.tapPhotoHint}</span>
         </div>
 
         {dayMeals.length === 0 ? (
           <div className="surface-inset" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-            No meals logged for this date.
+            {tm.noDayMeals}
           </div>
         ) : (
           <div>
@@ -800,7 +830,7 @@ export function MealsTab({
                   <div style={{ minWidth: 0 }}>
                     <div className="row-wrap" style={{ gap: '0.4rem', marginBottom: '0.2rem' }}>
                       <span className="tag tag-accent">
-                        {MEAL_TYPES.find((t) => t.value === meal.meal_type)?.label || meal.meal_type}
+                        {t.mealTypes[meal.meal_type] || meal.meal_type}
                       </span>
                       <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                         {meal.time}
@@ -818,7 +848,8 @@ export function MealsTab({
                     )}
                     {meal.notes && (
                       <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
-                        Notes: {meal.notes}
+                        {tm.notesPrefix}
+                        {meal.notes}
                       </div>
                     )}
                   </div>
@@ -829,7 +860,6 @@ export function MealsTab({
                     type="button"
                     className="btn-icon"
                     onClick={() => startEditMeal(meal)}
-                    title="Edit meal"
                     aria-label={`Edit ${meal.name}`}
                   >
                     <Edit3 size={15} />
@@ -838,7 +868,6 @@ export function MealsTab({
                     type="button"
                     className="btn-icon"
                     onClick={() => handleDeleteMeal(meal)}
-                    title="Delete meal"
                     aria-label={`Delete ${meal.name}`}
                   >
                     <Trash2 size={15} />
@@ -858,7 +887,7 @@ export function MealsTab({
             style={{ padding: '0.75rem' }}
           >
             <div className="row-between" style={{ marginBottom: '0.5rem' }}>
-              <strong style={{ fontSize: '0.9rem' }}>Meal Photo</strong>
+              <strong style={{ fontSize: '0.9rem' }}>{tm.photoModalTitle}</strong>
               <button type="button" className="btn-icon" onClick={() => setLightboxUrl(null)}>
                 <X size={16} />
               </button>

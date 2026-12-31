@@ -523,8 +523,12 @@ function runDemoMealAnalyzer(input: {
   mealType?: MealType;
   previousResult?: MealAnalysisResult | null;
   refinement?: string;
+  locale?: 'en' | 'zh-TW';
+  presetPrompts?: string[];
 }): MealAnalysisResult {
   const mealType = input.mealType || 'lunch';
+  const isZh = input.locale === 'zh-TW';
+  const presetText = (input.presetPrompts || []).join(' ');
 
   const normalize = (
     items: MealItem[],
@@ -554,18 +558,18 @@ function runDemoMealAnalyzer(input: {
     const items = input.previousResult.items.map((it) => ({ ...it }));
     const notesParts: string[] = [];
 
-    if (/half\s*(rice|noodle|carb|portion)|less\s*rice/i.test(ref)) {
+    if (/half\s*(rice|noodle|carb|portion)|less\s*rice|飯.*(半|少|1\/2)|半碗|少飯/i.test(ref)) {
       items.forEach((it) => {
-        if (/rice|noodle|potato|grain|carb/i.test(it.name)) {
-          it.portion = `${it.portion} (halved)`;
+        if (/rice|noodle|potato|grain|carb|飯|米|麵|地瓜/i.test(it.name)) {
+          it.portion = isZh ? `${it.portion}（減半）` : `${it.portion} (halved)`;
           it.calories = Math.round(it.calories * 0.55);
           it.carbs_g = round1(it.carbs_g * 0.55);
           it.protein_g = round1(it.protein_g * 0.6);
         }
       });
-      notesParts.push('Reduced carb/starch portion by half');
+      notesParts.push(isZh ? '已將主食份量減半' : 'Reduced carb/starch portion by half');
     }
-    if (/no\s*sauce|less\s*oil|skinless|no\s*dressing|light\s*oil/i.test(ref)) {
+    if (/no\s*sauce|less\s*oil|skinless|no\s*dressing|light\s*oil|醬.*(沒|不|少|去)|不加醬|少油|去皮/i.test(ref)) {
       items.forEach((it) => {
         it.fat_g = round1(Math.max(0, it.fat_g * 0.65));
         it.calories = Math.max(
@@ -573,113 +577,182 @@ function runDemoMealAnalyzer(input: {
           Math.round(it.protein_g * 4 + it.carbs_g * 4 + it.fat_g * 9),
         );
       });
-      notesParts.push('Reduced fat from sauce/oil/skin');
+      notesParts.push(isZh ? '已下調醬汁／油脂熱量' : 'Reduced fat from sauce/oil/skin');
     }
-    if (/add\s*.*egg|extra\s*egg|\+\s*1\s*egg/i.test(ref)) {
+    if (/add\s*.*egg|extra\s*egg|\+\s*1\s*egg|加.*蛋|多.*蛋/i.test(ref)) {
       items.push({
-        name: 'Boiled Egg (Added)',
-        portion: '1 egg',
+        name: isZh ? '水煮／茶葉蛋（加點）' : 'Boiled Egg (Added)',
+        portion: isZh ? '1 顆' : '1 egg',
         calories: 75,
         protein_g: 6.5,
         carbs_g: 0.5,
         fat_g: 5,
       });
-      notesParts.push('Added 1 boiled egg');
+      notesParts.push(isZh ? '已加計 1 顆蛋' : 'Added 1 boiled egg');
     }
     if (notesParts.length === 0) {
       items.forEach((it) => {
         it.calories = Math.round(it.calories * 0.9);
         it.carbs_g = round1(it.carbs_g * 0.9);
       });
-      notesParts.push(`Recalculated based on "${ref}"`);
+      notesParts.push(isZh ? `已依「${ref}」重新估算` : `Recalculated based on "${ref}"`);
     }
 
     return normalize(
       items,
       input.previousResult.name,
-      `${notesParts.join('; ')} (Demo AI estimate — connect Apps Script with GEMINI_API_KEY in Settings for live Gemini analysis).`,
+      isZh
+        ? `${notesParts.join('；')}（Demo 模擬重算；於設定頁綁定 Apps Script 與 Gemini API Key 後將啟用真實視覺分析）`
+        : `${notesParts.join('; ')} (Demo AI estimate — connect Apps Script with GEMINI_API_KEY in Settings for live Gemini analysis).`,
     );
   }
 
   const text = (input.description || '').trim();
+  const combined = `${text} ${presetText}`.trim();
   const matched: MealItem[] = [];
-  const catalog: Array<{ pattern: RegExp; item: MealItem }> = [
+  const catalog: Array<{ pattern: RegExp; en: MealItem; zh: MealItem }> = [
     {
-      pattern: /soy\s*milk/i,
-      item: { name: 'Unsweetened Soy Milk', portion: '400ml', calories: 162, protein_g: 14, carbs_g: 12, fat_g: 6 },
+      pattern: /soy\s*milk|豆漿/i,
+      en: { name: 'Unsweetened Soy Milk', portion: '400ml', calories: 162, protein_g: 14, carbs_g: 12, fat_g: 6 },
+      zh: { name: '無糖高纖豆漿', portion: '400ml', calories: 162, protein_g: 14, carbs_g: 12, fat_g: 6 },
     },
     {
-      pattern: /egg/i,
-      item: {
-        name: /2\s*eggs?|two\s*eggs?/i.test(text) ? 'Boiled Eggs (2)' : 'Boiled Egg',
-        portion: /2\s*eggs?|two\s*eggs?/i.test(text) ? '2 eggs' : '1 egg',
-        calories: /2\s*eggs?|two\s*eggs?/i.test(text) ? 150 : 75,
-        protein_g: /2\s*eggs?|two\s*eggs?/i.test(text) ? 13 : 6.5,
-        carbs_g: /2\s*eggs?|two\s*eggs?/i.test(text) ? 1 : 0.5,
-        fat_g: /2\s*eggs?|two\s*eggs?/i.test(text) ? 10 : 5,
+      pattern: /egg|茶葉蛋|水煮蛋|溏心蛋|滷蛋|蛋/i,
+      en: {
+        name: /2\s*eggs?|two\s*eggs?|兩顆|2顆|2 顆/i.test(text) ? 'Boiled Eggs (2)' : 'Boiled Egg',
+        portion: /2\s*eggs?|two\s*eggs?|兩顆|2顆|2 顆/i.test(text) ? '2 eggs' : '1 egg',
+        calories: /2\s*eggs?|two\s*eggs?|兩顆|2顆|2 顆/i.test(text) ? 150 : 75,
+        protein_g: /2\s*eggs?|two\s*eggs?|兩顆|2顆|2 顆/i.test(text) ? 13 : 6.5,
+        carbs_g: /2\s*eggs?|two\s*eggs?|兩顆|2顆|2 顆/i.test(text) ? 1 : 0.5,
+        fat_g: /2\s*eggs?|two\s*eggs?|兩顆|2顆|2 顆/i.test(text) ? 10 : 5,
+      },
+      zh: {
+        name: /2\s*eggs?|two\s*eggs?|兩顆|2顆|2 顆/i.test(text) ? '茶葉蛋（2 顆）' : '茶葉蛋／滷蛋',
+        portion: /2\s*eggs?|two\s*eggs?|兩顆|2顆|2 顆/i.test(text) ? '2 顆' : '1 顆',
+        calories: /2\s*eggs?|two\s*eggs?|兩顆|2顆|2 顆/i.test(text) ? 150 : 75,
+        protein_g: /2\s*eggs?|two\s*eggs?|兩顆|2顆|2 顆/i.test(text) ? 13 : 6.5,
+        carbs_g: /2\s*eggs?|two\s*eggs?|兩顆|2顆|2 顆/i.test(text) ? 1 : 0.5,
+        fat_g: /2\s*eggs?|two\s*eggs?|兩顆|2顆|2 顆/i.test(text) ? 10 : 5,
       },
     },
     {
-      pattern: /chicken\s*breast|grilled\s*chicken|sous-?vide/i,
-      item: { name: 'Grilled Chicken Breast', portion: '150g', calories: 225, protein_g: 43, carbs_g: 1, fat_g: 4.5 },
+      pattern: /pork\s*chop|排骨/i,
+      en: { name: 'Braised / Fried Pork Chop', portion: '1 piece (~130g)', calories: 340, protein_g: 26, carbs_g: 12, fat_g: 21 },
+      zh: { name: '滷／炸排骨主菜', portion: '1 片 (~130g)', calories: 340, protein_g: 26, carbs_g: 12, fat_g: 21 },
     },
     {
-      pattern: /chicken\s*(leg|thigh)/i,
-      item: { name: 'Roasted Chicken Thigh', portion: '1 piece', calories: 295, protein_g: 32, carbs_g: 5, fat_g: 16 },
+      pattern: /dumpling|potsticker|水餃|鍋貼/i,
+      en: { name: 'Pork & Cabbage Dumplings (10 pcs)', portion: '10 pcs', calories: 520, protein_g: 24, carbs_g: 58, fat_g: 21 },
+      zh: { name: '高麗菜豬肉水餃／鍋貼（10 顆）', portion: '10 顆', calories: 520, protein_g: 24, carbs_g: 58, fat_g: 21 },
     },
     {
-      pattern: /salmon|poke/i,
-      item: { name: 'Salmon & Avocado Poke Mix', portion: '1 serving', calories: 340, protein_g: 27, carbs_g: 14, fat_g: 20 },
+      pattern: /luwei|braised\s*dish|滷味|鹽水雞/i,
+      en: { name: 'Braised Tofu, Chicken & Greens (Luwei)', portion: '1 bowl', calories: 460, protein_g: 36, carbs_g: 34, fat_g: 19 },
+      zh: { name: '滷味／鹽水雞（雞肉＋豆干＋青菜）', portion: '1 份', calories: 460, protein_g: 36, carbs_g: 34, fat_g: 19 },
     },
     {
-      pattern: /beef\s*noodle|ramen/i,
-      item: { name: 'Beef Noodle Soup', portion: '1 bowl', calories: 620, protein_g: 38, carbs_g: 74, fat_g: 18 },
+      pattern: /fried\s*rice|炒飯/i,
+      en: { name: 'Chinese Egg & Pork Fried Rice', portion: '1 plate (~350g)', calories: 690, protein_g: 22, carbs_g: 86, fat_g: 28 },
+      zh: { name: '肉絲蛋炒飯', portion: '1 盤 (~350g)', calories: 690, protein_g: 22, carbs_g: 86, fat_g: 28 },
     },
     {
-      pattern: /sweet\s*potato/i,
-      item: { name: 'Roasted Sweet Potato', portion: '150g', calories: 185, protein_g: 2.5, carbs_g: 43, fat_g: 0.5 },
+      pattern: /chicken\s*breast|grilled\s*chicken|sous-?vide|雞胸|舒肥雞/i,
+      en: { name: 'Grilled Chicken Breast', portion: '150g', calories: 225, protein_g: 43, carbs_g: 1, fat_g: 4.5 },
+      zh: { name: '舒肥嫩雞胸肉', portion: '150g', calories: 225, protein_g: 43, carbs_g: 1, fat_g: 4.5 },
     },
     {
-      pattern: /latte|coffee/i,
-      item: { name: 'Unsweetened Iced Latte (Medium)', portion: '360ml', calories: 140, protein_g: 7, carbs_g: 11, fat_g: 7 },
+      pattern: /chicken\s*(leg|thigh)|雞腿/i,
+      en: { name: 'Roasted Chicken Thigh', portion: '1 piece', calories: 295, protein_g: 32, carbs_g: 5, fat_g: 16 },
+      zh: { name: '滷／烤雞腿', portion: '1 隻', calories: 295, protein_g: 32, carbs_g: 5, fat_g: 16 },
     },
     {
-      pattern: /whey|protein\s*shake/i,
-      item: { name: 'Whey Protein Isolate', portion: '1 scoop (35g)', calories: 135, protein_g: 27, carbs_g: 3, fat_g: 1.5 },
+      pattern: /salmon|poke|鮭魚|波奇/i,
+      en: { name: 'Salmon & Avocado Poke Mix', portion: '1 serving', calories: 340, protein_g: 27, carbs_g: 14, fat_g: 20 },
+      zh: { name: '鮭魚酪梨配菜組', portion: '1 份', calories: 340, protein_g: 27, carbs_g: 14, fat_g: 20 },
     },
     {
-      pattern: /bento|rice|bowl/i,
-      item: { name: 'Purple Rice & Seasonal Vegetables', portion: '1 serving', calories: 320, protein_g: 9, carbs_g: 55, fat_g: 7 },
+      pattern: /beef\s*noodle|ramen|noodle\s*soup|牛肉麵|湯麵|乾麵/i,
+      en: { name: 'Chinese Beef Noodle Soup (Half Broth)', portion: '1 bowl', calories: 610, protein_g: 36, carbs_g: 72, fat_g: 19 },
+      zh: { name: '中式湯麵／牛肉麵（湯喝一半）', portion: '1 碗', calories: 610, protein_g: 36, carbs_g: 72, fat_g: 19 },
+    },
+    {
+      pattern: /sweet\s*potato|地瓜/i,
+      en: { name: 'Roasted Sweet Potato', portion: '150g', calories: 185, protein_g: 2.5, carbs_g: 43, fat_g: 0.5 },
+      zh: { name: '烤紅肉地瓜', portion: '150g', calories: 185, protein_g: 2.5, carbs_g: 43, fat_g: 0.5 },
+    },
+    {
+      pattern: /latte|coffee|tea|drink|拿鐵|咖啡|手搖|鮮奶茶/i,
+      en: { name: 'Tea Latte / Iced Latte (Unsweetened)', portion: '400ml', calories: 140, protein_g: 7, carbs_g: 11, fat_g: 7 },
+      zh: { name: '鮮奶茶／無糖拿鐵', portion: '400ml', calories: 140, protein_g: 7, carbs_g: 11, fat_g: 7 },
+    },
+    {
+      pattern: /whey|protein\s*shake|乳清|蛋白粉/i,
+      en: { name: 'Whey Protein Isolate', portion: '1 scoop (35g)', calories: 135, protein_g: 27, carbs_g: 3, fat_g: 1.5 },
+      zh: { name: '分離乳清蛋白', portion: '1 匙 35g', calories: 135, protein_g: 27, carbs_g: 3, fat_g: 1.5 },
+    },
+    {
+      pattern: /bento|buffet|stir-?fry|便當|自助餐|熱炒|青菜|白飯|紫米/i,
+      en: {
+        name: 'Rice & 3 Chinese Stir-Fried Sides (incl. oil)',
+        portion: '1 serving',
+        calories: /home-cooked|light\s*oil|少油自煮/i.test(combined) ? 330 : 410,
+        protein_g: 10,
+        carbs_g: 62,
+        fat_g: /home-cooked|light\s*oil|少油自煮/i.test(combined) ? 5 : 13,
+      },
+      zh: {
+        name: '白飯／五穀飯與三樣中式炒青菜（含烹調油）',
+        portion: '1 份',
+        calories: /home-cooked|light\s*oil|少油自煮/i.test(combined) ? 330 : 410,
+        protein_g: 10,
+        carbs_g: 62,
+        fat_g: /home-cooked|light\s*oil|少油自煮/i.test(combined) ? 5 : 13,
+      },
     },
   ];
 
   for (const entry of catalog) {
-    if (entry.pattern.test(text)) matched.push({ ...entry.item });
+    if (entry.pattern.test(combined)) matched.push({ ...(isZh ? entry.zh : entry.en) });
   }
 
   if (matched.length === 0) {
     if (input.imageDataUrl) {
       matched.push(
-        { name: 'Herb Roasted Chicken Breast', portion: '150g', calories: 240, protein_g: 44, carbs_g: 2, fat_g: 5.5 },
-        { name: 'Purple Rice', portion: '140g', calories: 195, protein_g: 4.5, carbs_g: 41, fat_g: 1.5 },
-        { name: 'Steamed Broccoli & Half Egg', portion: '1 serving', calories: 145, protein_g: 8.5, carbs_g: 14, fat_g: 6 },
+        isZh
+          ? { name: '中式主菜（雞胸／去皮雞腿）', portion: '150g', calories: 250, protein_g: 40, carbs_g: 3, fat_g: 8 }
+          : { name: 'Chinese Main Protein (Chicken / Lean Pork)', portion: '150g', calories: 250, protein_g: 40, carbs_g: 3, fat_g: 8 },
+        isZh
+          ? { name: '白飯／紫米飯', portion: '180g', calories: 250, protein_g: 5, carbs_g: 54, fat_g: 1 }
+          : { name: 'Steamed Rice Bowl', portion: '180g', calories: 250, protein_g: 5, carbs_g: 54, fat_g: 1 },
+        isZh
+          ? { name: '中式炒青菜配菜（含烹調油）', portion: '2 樣', calories: 155, protein_g: 5, carbs_g: 11, fat_g: 10 }
+          : { name: 'Stir-Fried Chinese Greens (incl. oil)', portion: '2 sides', calories: 155, protein_g: 5, carbs_g: 11, fat_g: 10 },
       );
     } else {
       matched.push({
-        name: text || 'Mixed Meal',
-        portion: '1 serving',
-        calories: 560,
+        name: text || (isZh ? '中式外食餐點' : 'Chinese Meal'),
+        portion: isZh ? '1 份' : '1 serving',
+        calories: 580,
         protein_g: 30,
-        carbs_g: 62,
-        fat_g: 20,
+        carbs_g: 64,
+        fat_g: 22,
       });
     }
   }
 
   return normalize(
     matched,
-    text || (input.imageDataUrl ? 'High-Protein Chicken Bento (Demo AI)' : 'Mixed Meal'),
-    'Browser Demo AI estimate. Connect your Google Apps Script with GEMINI_API_KEY in Settings for live Gemini vision analysis.',
+    text ||
+      (input.imageDataUrl
+        ? isZh
+          ? '中式健康便當（Demo AI 辨識）'
+          : 'Chinese Bento Meal (Demo AI)'
+        : isZh
+          ? '中式料理估算'
+          : 'Chinese Meal Estimate'),
+    isZh
+      ? '已套用中式料理油脂與份量估算規則（目前為瀏覽器 Demo 模式；綁定 Apps Script + Gemini API Key 即啟用真實視覺辨識）。'
+      : 'Applied Chinese/Taiwanese oil & portion calibration (Browser Demo mode — connect Apps Script + Gemini API Key in Settings for live vision analysis).',
   );
 }
 
@@ -744,6 +817,8 @@ export const clientApi = {
     mealType?: MealType;
     previousResult?: MealAnalysisResult | null;
     refinement?: string;
+    locale?: 'en' | 'zh-TW';
+    presetPrompts?: string[];
   }): Promise<MealAnalysisResult> {
     const cfg = getConnectionConfig();
     if (cfg.scriptUrl) {

@@ -2,16 +2,20 @@
 
 import React, { useState } from 'react';
 import type { ExerciseProgressPoint, MovingAveragePoint } from '@/lib/analytics';
+import { TRANSLATIONS, type Locale } from '@/lib/i18n';
 
 export function CalorieRing({
   consumed,
   target,
   burned = 0,
+  locale = 'en',
 }: {
   consumed: number;
   target: number;
   burned?: number;
+  locale?: Locale;
 }) {
+  const tc = TRANSLATIONS[locale].charts;
   const size = 152;
   const stroke = 12;
   const radius = (size - stroke) / 2;
@@ -59,7 +63,7 @@ export function CalorieRing({
         }}
       >
         <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-          {isOver ? 'Over target' : 'Remaining'}
+          {isOver ? tc.overTarget : tc.remaining}
         </span>
         <span
           className="tabular"
@@ -74,7 +78,7 @@ export function CalorieRing({
           {Math.abs(remaining)}
         </span>
         <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-          kcal{burned > 0 ? ` · -${burned} burn` : ''}
+          kcal{burned > 0 ? ` · ${tc.burnSuffix} -${burned}` : ''}
         </span>
       </div>
     </div>
@@ -84,10 +88,13 @@ export function CalorieRing({
 export function WeeklyCaloriesChart({
   data,
   targetCalories,
+  locale = 'en',
 }: {
   data: Array<{ date: string; label: string; intake: number; burned: number; protein: number }>;
   targetCalories: number;
+  locale?: Locale;
 }) {
+  const tc = TRANSLATIONS[locale].charts;
   const [hovered, setHovered] = useState<number | null>(null);
   const width = 540;
   const height = 200;
@@ -156,7 +163,7 @@ export function WeeklyCaloriesChart({
           fontWeight="600"
           fill="var(--accent)"
         >
-          Goal {targetCalories}
+          {tc.goal} {targetCalories}
         </text>
 
         {data.map((d, i) => {
@@ -224,8 +231,8 @@ export function WeeklyCaloriesChart({
         >
           <strong>{data[hovered].date}</strong>
           <span className="tabular">
-            Intake <strong>{data[hovered].intake}</strong> kcal · Protein{' '}
-            <strong>{data[hovered].protein}g</strong> · Burn{' '}
+            {tc.intake} <strong>{data[hovered].intake}</strong> kcal · {tc.protein}{' '}
+            <strong>{data[hovered].protein}g</strong> · {tc.burn}{' '}
             <strong>{data[hovered].burned}</strong> kcal
           </span>
         </div>
@@ -238,11 +245,14 @@ export function BodyTrendChart({
   points,
   metric,
   targetValue,
+  locale = 'en',
 }: {
   points: MovingAveragePoint[];
   metric: 'weight' | 'bodyFat';
   targetValue?: number;
+  locale?: Locale;
 }) {
+  const tc = TRANSLATIONS[locale].charts;
   const [hovered, setHovered] = useState<number | null>(null);
 
   const valid = points
@@ -262,7 +272,7 @@ export function BodyTrendChart({
         className="surface-inset"
         style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem 1rem' }}
       >
-        Not enough {metric === 'weight' ? 'weight' : 'body fat'} entries to draw a trend chart yet.
+        {metric === 'weight' ? tc.noBodyWeight : tc.noBodyFat}
       </div>
     );
   }
@@ -351,7 +361,7 @@ export function BodyTrendChart({
               fontWeight="600"
               fill="var(--macro-carbs)"
             >
-              Goal {targetValue} {unit}
+              {tc.goal} {targetValue} {unit}
             </text>
           </g>
         )}
@@ -419,17 +429,15 @@ export function BodyTrendChart({
           <>
             <strong>{valid[hovered].date}</strong>
             <span className="tabular">
-              Daily <strong>{valid[hovered].raw} {unit}</strong> · 7-day avg{' '}
+              {tc.daily} <strong>{valid[hovered].raw} {unit}</strong> · {tc.avg7d}{' '}
               <strong>{valid[hovered].ma7} {unit}</strong>
             </span>
           </>
         ) : (
           <>
-            <span style={{ color: 'var(--text-muted)' }}>
-              Solid line: 7-day avg · Dots: daily weigh-in
-            </span>
+            <span style={{ color: 'var(--text-muted)' }}>{tc.legendBody}</span>
             <span className="tabular">
-              Latest avg <strong>{valid[valid.length - 1].ma7} {unit}</strong>
+              {tc.latestAvg} <strong>{valid[valid.length - 1].ma7} {unit}</strong>
             </span>
           </>
         )}
@@ -441,17 +449,20 @@ export function BodyTrendChart({
 export function ExerciseProgressChart({
   points,
   mode,
+  locale = 'en',
 }: {
   points: ExerciseProgressPoint[];
   mode: 'estimated1RM' | 'maxWeight' | 'totalVolume';
+  locale?: Locale;
 }) {
+  const tc = TRANSLATIONS[locale].charts;
   if (points.length === 0) {
     return (
       <div
         className="surface-inset"
         style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1.5rem' }}
       >
-        No history logged for this exercise yet.
+        {tc.noExerciseHistory}
       </div>
     );
   }

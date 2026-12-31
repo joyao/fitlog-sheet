@@ -18,23 +18,21 @@ import {
   getWeeklyWorkoutSummary,
 } from '@/lib/analytics';
 import { resolvePhotoSrc } from '@/lib/client-api';
+import { TRANSLATIONS, type Locale } from '@/lib/i18n';
 import type { BootstrapPayload } from '@/lib/types';
 import { BodyTrendChart, CalorieRing, WeeklyCaloriesChart } from './Charts';
 
-const MEAL_TYPE_LABELS: Record<string, string> = {
-  breakfast: 'Breakfast',
-  lunch: 'Lunch',
-  dinner: 'Dinner',
-  snack: 'Snack',
-};
-
 export function OverviewTab({
   data,
+  locale,
   onNavigate,
 }: {
   data: BootstrapPayload;
+  locale: Locale;
   onNavigate: (tab: 'overview' | 'meals' | 'workouts' | 'body' | 'settings') => void;
 }) {
+  const t = TRANSLATIONS[locale];
+  const to = t.overview;
   const today = getTodayDateString();
   const todayNutrition = getDailyNutrition(data.meals, today);
   const todayBurn = data.workouts
@@ -58,19 +56,19 @@ export function OverviewTab({
 
   const macros = [
     {
-      label: 'Protein',
+      label: to.protein,
       current: todayNutrition.protein_g,
       target: data.goals.protein_g,
       color: 'var(--macro-protein)',
     },
     {
-      label: 'Carbs',
+      label: to.carbs,
       current: todayNutrition.carbs_g,
       target: data.goals.carbs_g,
       color: 'var(--macro-carbs)',
     },
     {
-      label: 'Fat',
+      label: to.fat,
       current: todayNutrition.fat_g,
       target: data.goals.fat_g,
       color: 'var(--macro-fat)',
@@ -81,22 +79,20 @@ export function OverviewTab({
     <div className="stack">
       <div className="page-header">
         <div>
-          <h1>Daily Health Overview</h1>
+          <h1>{to.title}</h1>
           <p className="page-subtitle">
             {today} ·{' '}
-            {data.status.storageMode === 'google-sheets'
-              ? 'Synced live with your Google Sheet'
-              : 'Interactive Demo Mode (saved in browser)'}
+            {data.status.storageMode === 'google-sheets' ? to.subtitleSheets : to.subtitleDemo}
           </p>
         </div>
-        <div className="row-wrap">
+        <div className="quick-actions">
           <button
             type="button"
             id="quick-log-meal-btn"
-            className="btn btn-primary"
+            className="btn btn-primary quick-actions-primary"
             onClick={() => onNavigate('meals')}
           >
-            <Camera size={16} /> Log Meal / AI Photo
+            <Camera size={16} /> {to.quickMeal}
           </button>
           <button
             type="button"
@@ -104,7 +100,7 @@ export function OverviewTab({
             className="btn btn-secondary"
             onClick={() => onNavigate('workouts')}
           >
-            <Dumbbell size={16} /> Log Workout
+            <Dumbbell size={16} /> {to.quickWorkout}
           </button>
           <button
             type="button"
@@ -112,7 +108,7 @@ export function OverviewTab({
             className="btn btn-secondary"
             onClick={() => onNavigate('body')}
           >
-            <Scale size={16} /> Log Weigh-in
+            <Scale size={16} /> {to.quickBody}
           </button>
         </div>
       </div>
@@ -121,28 +117,22 @@ export function OverviewTab({
         <section className="card">
           <div className="card-header">
             <h2 className="card-title">
-              <Utensils size={18} /> Today&apos;s Nutrition &amp; Macros
+              <Utensils size={18} /> {to.nutritionTitle}
             </h2>
             <span className="card-meta tabular">
               {todayNutrition.calories} / {data.goals.daily_calories} kcal
             </span>
           </div>
 
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              gap: '1.5rem',
-            }}
-          >
+          <div className="nutrition-body">
             <CalorieRing
               consumed={todayNutrition.calories}
               target={data.goals.daily_calories}
               burned={todayBurn}
+              locale={locale}
             />
 
-            <div className="stack-sm" style={{ flex: 1, minWidth: 210 }}>
+            <div className="stack-sm" style={{ flex: 1, minWidth: 0, width: '100%' }}>
               {macros.map((m) => {
                 const pct =
                   m.target > 0 ? Math.min(100, Math.round((m.current / m.target) * 100)) : 0;
@@ -172,27 +162,27 @@ export function OverviewTab({
           <section className="card">
             <div className="card-header" style={{ marginBottom: '0.65rem' }}>
               <h2 className="card-title">
-                <Scale size={18} /> Body Trend (7-Day Avg)
+                <Scale size={18} /> {to.bodyTrendTitle}
               </h2>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
                 onClick={() => onNavigate('body')}
               >
-                Details →
+                {to.details}
               </button>
             </div>
             {latestBody ? (
               <div className="form-grid-2">
                 <div>
-                  <div className="kpi-label">7-Day Moving Avg</div>
+                  <div className="kpi-label">{to.movingAvgLabel}</div>
                   <div className="kpi-value">
                     {latestBody.weight_ma7.toFixed(1)}
                     <span className="kpi-unit">kg</span>
                   </div>
                   <div
                     className="row"
-                    style={{ marginTop: '0.35rem', fontSize: '0.78rem', gap: '0.35rem' }}
+                    style={{ marginTop: '0.35rem', fontSize: '0.78rem', gap: '0.35rem', flexWrap: 'wrap' }}
                   >
                     {weightDelta7d !== null && (
                       <span
@@ -218,13 +208,13 @@ export function OverviewTab({
                       </span>
                     )}
                     <span style={{ color: 'var(--text-muted)' }}>
-                      Goal {data.goals.target_weight_kg} kg
+                      {to.goal} {data.goals.target_weight_kg} kg
                     </span>
                   </div>
                 </div>
 
                 <div>
-                  <div className="kpi-label">Latest Body Fat</div>
+                  <div className="kpi-label">{to.latestBodyFat}</div>
                   <div className="kpi-value">
                     {latestBody.body_fat_pct !== null
                       ? latestBody.body_fat_pct.toFixed(1)
@@ -238,45 +228,48 @@ export function OverviewTab({
                       color: 'var(--text-muted)',
                     }}
                   >
-                    Goal {data.goals.target_body_fat_pct}% · {latestBody.date.slice(5)}
+                    {to.goal} {data.goals.target_body_fat_pct}% · {latestBody.date.slice(5)}
                   </div>
                 </div>
               </div>
             ) : (
-              <p className="card-meta">No weigh-ins logged yet.</p>
+              <p className="card-meta">{to.noWeighIns}</p>
             )}
           </section>
 
           <section className="card">
             <div className="card-header" style={{ marginBottom: '0.65rem' }}>
               <h2 className="card-title">
-                <Flame size={18} /> Last 7 Days Training
+                <Flame size={18} /> {to.weeklyTrainingTitle}
               </h2>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
                 onClick={() => onNavigate('workouts')}
               >
-                Train →
+                {to.train}
               </button>
             </div>
-            <div className="form-grid-3">
+            <div className="kpi-strip-3">
               <div>
-                <div className="kpi-label">Active Days</div>
+                <div className="kpi-label">{to.activeDays}</div>
                 <div className="kpi-value" style={{ fontSize: '1.5rem' }}>
                   {weeklyWorkout.uniqueDays}
-                  <span className="kpi-unit">/ {data.goals.weekly_workout_days}d</span>
+                  <span className="kpi-unit">
+                    / {data.goals.weekly_workout_days}
+                    {to.daysUnit}
+                  </span>
                 </div>
               </div>
               <div>
-                <div className="kpi-label">Burned</div>
+                <div className="kpi-label">{to.burned}</div>
                 <div className="kpi-value" style={{ fontSize: '1.5rem' }}>
                   {weeklyWorkout.totalBurned}
                   <span className="kpi-unit">kcal</span>
                 </div>
               </div>
               <div>
-                <div className="kpi-label">Volume</div>
+                <div className="kpi-label">{to.volume}</div>
                 <div className="kpi-value" style={{ fontSize: '1.5rem' }}>
                   {weeklyWorkout.totalVolume > 1000
                     ? `${(weeklyWorkout.totalVolume / 1000).toFixed(1)}t`
@@ -292,43 +285,47 @@ export function OverviewTab({
       <div className="grid-2">
         <section className="card">
           <div className="card-header">
-            <h2 className="card-title">7-Day Calorie Intake vs Burn</h2>
-            <span className="card-meta">Green: Intake · Orange: Workout Burn</span>
+            <h2 className="card-title">{to.calChartTitle}</h2>
+            <span className="card-meta">{to.calChartMeta}</span>
           </div>
           <WeeklyCaloriesChart
             data={recentCalories}
             targetCalories={data.goals.daily_calories}
+            locale={locale}
           />
         </section>
 
         <section className="card">
           <div className="card-header">
-            <h2 className="card-title">Weight Trend (14 Days + 7-Day Avg)</h2>
-            <span className="card-meta">Smooths out daily water fluctuations</span>
+            <h2 className="card-title">{to.weightChartTitle}</h2>
+            <span className="card-meta">{to.weightChartMeta}</span>
           </div>
           <BodyTrendChart
             points={bodyTrend.slice(-14)}
             metric="weight"
             targetValue={data.goals.target_weight_kg}
+            locale={locale}
           />
         </section>
       </div>
 
       <section className="card">
         <div className="card-header">
-          <h2 className="card-title">Today&apos;s Meal Timeline ({todayMeals.length})</h2>
+          <h2 className="card-title">
+            {to.todayMealsTitle} ({todayMeals.length})
+          </h2>
           <button
             type="button"
             className="btn btn-secondary btn-sm"
             onClick={() => onNavigate('meals')}
           >
-            Manage Meals
+            {to.manageMeals}
           </button>
         </div>
 
         {todayMeals.length === 0 ? (
           <div className="surface-inset" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-            No meals logged today yet. Tap &quot;Log Meal / AI Photo&quot; above to get started.
+            {to.noTodayMeals}
           </div>
         ) : (
           <div>
@@ -346,7 +343,7 @@ export function OverviewTab({
                   <div style={{ minWidth: 0 }}>
                     <div className="row-wrap" style={{ gap: '0.4rem', marginBottom: '0.2rem' }}>
                       <span className="tag tag-accent">
-                        {MEAL_TYPE_LABELS[meal.meal_type] || meal.meal_type}
+                        {t.mealTypes[meal.meal_type] || meal.meal_type}
                       </span>
                       <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                         {meal.time}
@@ -354,8 +351,8 @@ export function OverviewTab({
                       <strong style={{ fontSize: '0.96rem' }}>{meal.name}</strong>
                     </div>
                     <div className="tabular" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                      Protein <strong>{meal.protein_g}g</strong> · Carbs{' '}
-                      <strong>{meal.carbs_g}g</strong> · Fat <strong>{meal.fat_g}g</strong>
+                      {to.protein} <strong>{meal.protein_g}g</strong> · {to.carbs}{' '}
+                      <strong>{meal.carbs_g}g</strong> · {to.fat} <strong>{meal.fat_g}g</strong>
                     </div>
                     {meal.notes && (
                       <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>

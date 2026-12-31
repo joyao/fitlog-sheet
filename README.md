@@ -2,14 +2,18 @@
 
 A mobile-friendly personal **Nutrition, AI Meal Photo Analysis, Strength Training & Body Composition Tracker** that runs statically on **GitHub Pages** (or locally) and syncs directly to **Google Sheets** + **Google Drive** via a drop-in **Google Apps Script** backend.
 
-## Live Demo
-- Deploy directly via GitHub Pages (`https://<username>.github.io/fitlog-sheet/`).
-- Works out of the box in **Browser Demo Mode** (`localStorage` persistence, sample meals with photos, Push/Pull/Legs routines, and 14-day weight & body fat trends) with zero configuration.
+## Live Deployment (Vercel or GitHub Pages)
+- **Vercel (Recommended for private or public repos)**: Import `joyao/fitlog-sheet` directly in [Vercel](https://vercel.com/new) and click **Deploy** — zero environment variables required for Browser Demo Mode.
+- **GitHub Pages**: Automatically deployed via `.github/workflows/deploy-pages.yml` (`https://<username>.github.io/fitlog-sheet/`).
+- Works out of the box in **Browser Demo Mode** (`localStorage` persistence, sample meals with photos, Push/Pull/Legs routines, and 14-day weight & body fat trends).
 
 ## Key Features
-- **AI Meal Photo & Text Analysis (Gemini 2.5 Flash)**
-  - Upload or snap a meal photo (client-side compressed) or type a quick text description (e.g. `"unsweetened soy milk + 2 boiled eggs"`).
-  - **One-line refinement**: adjust estimates naturally (e.g. `"half rice"`, `"no sauce"`, `"extra egg"`) and recalculate instantly.
+- **Bilingual UI & AI (English / Traditional Chinese)**
+  - One-tap `EN / 繁中` toggle in the top bar (auto-detects browser language and saves preference).
+- **AI Meal Photo & Text Analysis with Chinese/Taiwanese Cuisine Presets (Gemini 2.5 Flash)**
+  - Built-in cuisine calibration presets (`Taiwanese Bento`, `Cafeteria Buffet`, `Chinese Stir-Fry`, `Noodle Soup ½ Broth`, `Luwei / Braised`, `Dumplings`, `Home-Cooked Light Oil`, `Tea Drink`) that account for restaurant stir-fry oil, sauces, rice bowls, and shared portions.
+  - Upload or snap a meal photo (client-side compressed) or type a quick text description.
+  - **One-line refinement**: adjust estimates naturally (e.g. `"Half rice"`, `"No sauce"`, `"Add 1 boiled egg"`) and recalculate instantly.
   - **Meal Favorites**: one-tap logging for staple meals without spending AI quota.
 - **Strength & Cardio Workout Tracking (`Workouts` + `WorkoutSets`)**
   - Normalized sheet design storing session overviews in `Workouts` and individual sets (`exercise`, `set_no`, `weight_kg`, `reps`, `rpe`) in `WorkoutSets`.

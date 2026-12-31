@@ -17,17 +17,23 @@ import {
   resetDemoStore,
   saveConnectionConfig,
 } from '@/lib/client-api';
+import { TRANSLATIONS, type Locale } from '@/lib/i18n';
 import type { BootstrapPayload, GoalsConfig } from '@/lib/types';
 
 export function SettingsTab({
   data,
+  locale,
   onReload,
   onToast,
 }: {
   data: BootstrapPayload;
+  locale: Locale;
   onReload: () => Promise<void>;
   onToast: (msg: string) => void;
 }) {
+  const t = TRANSLATIONS[locale];
+  const ts = t.settings;
+
   const [goals, setGoals] = useState<GoalsConfig>(data.goals);
   const [savingGoals, setSavingGoals] = useState(false);
 
@@ -56,7 +62,7 @@ export function SettingsTab({
     try {
       await clientApi.updateGoals(goals);
       await onReload();
-      onToast('Goals updated');
+      onToast(ts.toastGoalsSaved);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Failed to update goals');
     } finally {
@@ -70,11 +76,7 @@ export function SettingsTab({
     try {
       saveConnectionConfig({ scriptUrl, secretToken, spreadsheetUrl });
       await onReload();
-      onToast(
-        scriptUrl.trim()
-          ? 'Saved Google Apps Script connection and synced'
-          : 'Switched back to Browser Demo Mode',
-      );
+      onToast(scriptUrl.trim() ? ts.toastConnected : ts.toastBackToDemo);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Connection failed');
     } finally {
@@ -99,16 +101,14 @@ export function SettingsTab({
     <div className="stack">
       <div className="page-header">
         <div>
-          <h1>Goals &amp; Google Sheets Sync</h1>
-          <p className="page-subtitle">
-            Configure daily macro targets and connect your personal Google Sheet + Gemini API via Apps Script
-          </p>
+          <h1>{ts.title}</h1>
+          <p className="page-subtitle">{ts.subtitle}</p>
         </div>
       </div>
 
       {data.status.sheetsError && (
         <div className="banner banner-danger">
-          <strong>Google Sheets sync error (showing Demo fallback):</strong>
+          <strong>{ts.errorPrefix}</strong>
           <span>{data.status.sheetsError}</span>
         </div>
       )}
@@ -117,15 +117,15 @@ export function SettingsTab({
         <section className="card">
           <div className="card-header">
             <h2 className="card-title">
-              <Target size={18} /> Personal Daily &amp; Body Goals
+              <Target size={18} /> {ts.goalsTitle}
             </h2>
-            <span className="card-meta">Synced to Goals tab</span>
+            <span className="card-meta">{ts.goalsMeta}</span>
           </div>
 
           <form onSubmit={handleSaveGoals} className="stack-sm">
             <div className="form-grid-2">
               <div className="field">
-                <label htmlFor="goal-cal">Daily Calories (kcal)</label>
+                <label htmlFor="goal-cal">{ts.dailyCal}</label>
                 <input
                   id="goal-cal"
                   type="number"
@@ -135,7 +135,7 @@ export function SettingsTab({
                 />
               </div>
               <div className="field">
-                <label htmlFor="goal-wk">Weekly Workout Days</label>
+                <label htmlFor="goal-wk">{ts.weeklyDays}</label>
                 <input
                   id="goal-wk"
                   type="number"
@@ -152,7 +152,7 @@ export function SettingsTab({
 
             <div className="form-grid-3">
               <div className="field">
-                <label htmlFor="goal-p">Protein (g)</label>
+                <label htmlFor="goal-p">{ts.protein}</label>
                 <input
                   id="goal-p"
                   type="number"
@@ -162,7 +162,7 @@ export function SettingsTab({
                 />
               </div>
               <div className="field">
-                <label htmlFor="goal-c">Carbs (g)</label>
+                <label htmlFor="goal-c">{ts.carbs}</label>
                 <input
                   id="goal-c"
                   type="number"
@@ -172,7 +172,7 @@ export function SettingsTab({
                 />
               </div>
               <div className="field">
-                <label htmlFor="goal-f">Fat (g)</label>
+                <label htmlFor="goal-f">{ts.fat}</label>
                 <input
                   id="goal-f"
                   type="number"
@@ -184,7 +184,7 @@ export function SettingsTab({
             </div>
 
             <div className="surface-inset" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              Macro calorie check (P×4 + C×4 + F×9):{' '}
+              {ts.macroCheck}{' '}
               <strong className="tabular" style={{ color: 'var(--text-primary)' }}>
                 {macroKcal} kcal
               </strong>
@@ -192,7 +192,7 @@ export function SettingsTab({
 
             <div className="form-grid-2">
               <div className="field">
-                <label htmlFor="goal-w">Target Weight (kg)</label>
+                <label htmlFor="goal-w">{ts.targetWeight}</label>
                 <input
                   id="goal-w"
                   type="number"
@@ -205,7 +205,7 @@ export function SettingsTab({
                 />
               </div>
               <div className="field">
-                <label htmlFor="goal-bf">Target Body Fat (%)</label>
+                <label htmlFor="goal-bf">{ts.targetBf}</label>
                 <input
                   id="goal-bf"
                   type="number"
@@ -226,7 +226,7 @@ export function SettingsTab({
               disabled={savingGoals}
             >
               <Check size={16} />
-              {savingGoals ? 'Saving...' : 'Save Goals'}
+              {savingGoals ? ts.saving : ts.saveGoals}
             </button>
           </form>
         </section>
@@ -234,40 +234,40 @@ export function SettingsTab({
         <section className="card stack-sm">
           <div className="card-header" style={{ marginBottom: 0 }}>
             <h2 className="card-title">
-              <Database size={18} /> Google Sheets &amp; Gemini Connection
+              <Database size={18} /> {ts.connTitle}
             </h2>
           </div>
 
           <div className="surface-inset stack-sm">
             <div className="row-between">
-              <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>Storage Mode</span>
+              <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>{ts.storageMode}</span>
               <span
                 className={`status-chip ${data.status.storageMode === 'google-sheets' ? 'live' : 'demo'}`}
               >
                 <span className="status-dot" />
                 {data.status.storageMode === 'google-sheets'
-                  ? 'Google Sheets Connected'
-                  : 'Browser Demo Mode'}
+                  ? t.status.sheetsConnected
+                  : t.status.browserDemo}
               </span>
             </div>
 
             <div className="row-between">
-              <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>AI Meal Analysis</span>
+              <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>{ts.aiMode}</span>
               <span
                 className={`status-chip ${data.status.aiMode === 'gemini' ? 'live' : 'demo'}`}
               >
                 <Sparkles size={13} />
                 {data.status.aiMode === 'gemini'
-                  ? `Gemini (${data.status.geminiModel})`
-                  : 'Demo Estimator'}
+                  ? `${t.status.gemini} (${data.status.geminiModel})`
+                  : t.status.demoEstimator}
               </span>
             </div>
 
             {data.status.spreadsheetUrl && (
               <div className="row-between" style={{ fontSize: '0.82rem' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Connected Sheet</span>
+                <span style={{ color: 'var(--text-secondary)' }}>{ts.connectedSheet}</span>
                 <a href={data.status.spreadsheetUrl} target="_blank" rel="noreferrer">
-                  Open Google Sheet <ExternalLink size={12} style={{ verticalAlign: '-1px' }} />
+                  {ts.openSheet} <ExternalLink size={12} style={{ verticalAlign: '-1px' }} />
                 </a>
               </div>
             )}
@@ -275,24 +275,24 @@ export function SettingsTab({
 
           <form onSubmit={handleSaveConnection} className="stack-sm">
             <div className="field">
-              <label htmlFor="cfg-script-url">Google Apps Script Web App URL</label>
+              <label htmlFor="cfg-script-url">{ts.scriptUrlLabel}</label>
               <input
                 id="cfg-script-url"
                 type="url"
                 className="input"
-                placeholder="https://script.google.com/macros/s/.../exec"
+                placeholder={ts.scriptUrlPlaceholder}
                 value={scriptUrl}
                 onChange={(e) => setScriptUrl(e.target.value)}
               />
             </div>
 
             <div className="field">
-              <label htmlFor="cfg-secret-token">Secret Token (stored only in this browser)</label>
+              <label htmlFor="cfg-secret-token">{ts.tokenLabel}</label>
               <input
                 id="cfg-secret-token"
                 type="password"
                 className="input"
-                placeholder="Matches SECRET_TOKEN in Apps Script Properties"
+                placeholder={ts.tokenPlaceholder}
                 value={secretToken}
                 onChange={(e) => setSecretToken(e.target.value)}
               />
@@ -306,7 +306,7 @@ export function SettingsTab({
                 disabled={savingConn}
               >
                 <Link2 size={15} />
-                {savingConn ? 'Connecting...' : 'Save & Sync'}
+                {savingConn ? ts.connecting : ts.saveSyncBtn}
               </button>
 
               <button
@@ -317,7 +317,7 @@ export function SettingsTab({
                 onClick={handleInitSheets}
               >
                 <RefreshCw size={14} />
-                {initLoading ? 'Initializing...' : 'Initialize 8 Sheet Tabs'}
+                {initLoading ? ts.initializing : ts.initTabsBtn}
               </button>
 
               {data.status.storageMode === 'demo' && (
@@ -327,10 +327,10 @@ export function SettingsTab({
                   onClick={async () => {
                     resetDemoStore();
                     await onReload();
-                    onToast('Demo sample data reset');
+                    onToast(ts.toastDemoReset);
                   }}
                 >
-                  <RotateCcw size={14} /> Reset Demo Data
+                  <RotateCcw size={14} /> {ts.resetDemoBtn}
                 </button>
               )}
             </div>
@@ -340,7 +340,7 @@ export function SettingsTab({
 
       <section className="card stack-sm">
         <div className="card-header" style={{ marginBottom: 0 }}>
-          <h2 className="card-title">How to Connect Your Google Sheet + Gemini AI (2 Minutes)</h2>
+          <h2 className="card-title">{ts.guideTitle}</h2>
         </div>
 
         <ol
@@ -352,24 +352,10 @@ export function SettingsTab({
             gap: '0.5rem',
           }}
         >
-          <li>
-            Create a blank <strong>Google Sheet</strong>, then open{' '}
-            <code>Extensions → Apps Script</code>.
-          </li>
-          <li>
-            Paste <code>google-apps-script/Code.gs</code> from this repository into{' '}
-            <code>Code.gs</code> and save.
-          </li>
-          <li>
-            Open <strong>Project Settings → Script Properties</strong> and add{' '}
-            <code>SECRET_TOKEN</code> (your passphrase) and <code>GEMINI_API_KEY</code> (your
-            Google AI Studio key — stays securely on Google&apos;s servers, never exposed in the
-            browser).
-          </li>
-          <li>
-            Click <strong>Deploy → New deployment → Web app</strong> (Execute as <code>Me</code>,
-            Access <code>Anyone</code>), copy the <code>/exec</code> URL, and paste it above.
-          </li>
+          <li>{ts.guideStep1}</li>
+          <li>{ts.guideStep2}</li>
+          <li>{ts.guideStep3}</li>
+          <li>{ts.guideStep4}</li>
         </ol>
       </section>
     </div>

@@ -20,6 +20,7 @@ import {
   getTodayDateString,
 } from '@/lib/analytics';
 import { clientApi } from '@/lib/client-api';
+import { TRANSLATIONS, type Locale } from '@/lib/i18n';
 import type {
   BootstrapPayload,
   WorkoutCategory,
@@ -37,13 +38,6 @@ interface DraftSetRow {
   rpe: string;
   notes: string;
 }
-
-const CATEGORIES: Array<{ value: WorkoutCategory; label: string }> = [
-  { value: 'strength', label: 'Strength' },
-  { value: 'cardio', label: 'Cardio' },
-  { value: 'mixed', label: 'Mixed' },
-  { value: 'mobility', label: 'Mobility' },
-];
 
 function makeDraftSet(
   exercise = '',
@@ -64,13 +58,24 @@ function makeDraftSet(
 
 export function WorkoutsTab({
   data,
+  locale,
   onReload,
   onToast,
 }: {
   data: BootstrapPayload;
+  locale: Locale;
   onReload: () => Promise<void>;
   onToast: (msg: string) => void;
 }) {
+  const t = TRANSLATIONS[locale];
+  const tw = t.workouts;
+  const categories: Array<{ value: WorkoutCategory; label: string }> = [
+    { value: 'strength', label: t.workoutCategories.strength },
+    { value: 'cardio', label: t.workoutCategories.cardio },
+    { value: 'mixed', label: t.workoutCategories.mixed },
+    { value: 'mobility', label: t.workoutCategories.mobility },
+  ];
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [date, setDate] = useState(getTodayDateString());
   const [time, setTime] = useState(getCurrentTimeString());
@@ -151,13 +156,13 @@ export function WorkoutsTab({
     }
 
     setDraftSets(rows.length > 0 ? rows : [makeDraftSet('', '', '10', '')]);
-    onToast(`Loaded "${routine.name}" with your previous working weights`);
+    onToast(tw.toastLoadedRoutine(routine.name));
   };
 
   const fillLastWeightForRow = (index: number, exerciseName: string) => {
     const lastSets = getLastExercisePerformance(data.workouts, exerciseName);
     if (lastSets.length === 0) {
-      onToast(`No previous logs found for "${exerciseName}"`);
+      onToast(tw.toastNoLastLog(exerciseName));
       return;
     }
     const latest = lastSets[lastSets.length - 1];
@@ -173,7 +178,7 @@ export function WorkoutsTab({
           : row,
       ),
     );
-    onToast(`Filled last "${exerciseName}": ${latest.weight_kg}kg × ${latest.reps}`);
+    onToast(tw.toastFilledLast(exerciseName, latest.weight_kg, latest.reps));
   };
 
   const duplicateSetRow = (index: number) => {
@@ -185,7 +190,7 @@ export function WorkoutsTab({
   const handleSaveWorkout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      onToast('Enter a workout title (e.g. Push Day or 5K Run)');
+      onToast(tw.toastNeedTitle);
       return;
     }
     setSaving(true);
@@ -216,7 +221,7 @@ export function WorkoutsTab({
       });
       await onReload();
       resetForm();
-      onToast(editingId ? 'Workout updated' : 'Workout & sets saved');
+      onToast(editingId ? tw.toastUpdated : tw.toastSaved);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Failed to save workout');
     } finally {
@@ -226,7 +231,7 @@ export function WorkoutsTab({
 
   const handleSaveAsRoutine = async () => {
     if (!title.trim()) {
-      onToast('Enter a workout title before saving as a template');
+      onToast(tw.toastNeedTitleForRoutine);
       return;
     }
     const grouped = new Map<string, { count: number; reps: number; weight: number }>();
@@ -255,7 +260,7 @@ export function WorkoutsTab({
         notes,
       });
       await onReload();
-      onToast(`Saved "${title.trim()}" to workout routines`);
+      onToast(tw.toastRoutineSaved(title.trim()));
     } catch {
       onToast('Failed to save routine template');
     }
@@ -287,27 +292,25 @@ export function WorkoutsTab({
   };
 
   const handleDeleteWorkout = async (w: WorkoutRecord) => {
-    if (!window.confirm(`Delete "${w.title}" and all associated sets?`)) return;
+    if (!window.confirm(tw.confirmDelete(w.title))) return;
     await clientApi.deleteWorkout(w.id);
     await onReload();
-    onToast('Workout and sets deleted');
+    onToast(tw.toastDeleted);
   };
 
   return (
     <div className="stack">
       <div className="page-header">
         <div>
-          <h1>Workouts &amp; Strength Sets</h1>
-          <p className="page-subtitle">
-            Normalized into Workouts (overview) and WorkoutSets (per-set details) with previous-weight auto-fill
-          </p>
+          <h1>{tw.title}</h1>
+          <p className="page-subtitle">{tw.subtitle}</p>
         </div>
       </div>
 
       <section className="card">
         <div className="card-header" style={{ marginBottom: '0.75rem' }}>
-          <h2 className="card-title">Routine Templates (Auto-Fill Last Weights)</h2>
-          <span className="card-meta">{data.workoutRoutines.length} routines</span>
+          <h2 className="card-title">{tw.routinesTitle}</h2>
+          <span className="card-meta">{tw.routinesCount(data.workoutRoutines.length)}</span>
         </div>
         <div className="grid-3">
           {data.workoutRoutines.map((r) => (
@@ -325,7 +328,7 @@ export function WorkoutsTab({
                     marginTop: '0.25rem',
                   }}
                 >
-                  {r.exercises.map((e) => e.exercise).join(' · ') || 'Custom routine'}
+                  {r.exercises.map((e) => e.exercise).join(' · ') || tw.customRoutine}
                 </div>
               </div>
               <div className="row-between">
@@ -334,7 +337,7 @@ export function WorkoutsTab({
                   className="btn btn-primary btn-sm"
                   onClick={() => applyRoutine(r)}
                 >
-                  Load Routine
+                  {tw.loadRoutine}
                 </button>
                 <button
                   type="button"
@@ -342,7 +345,7 @@ export function WorkoutsTab({
                   onClick={async () => {
                     await clientApi.deleteWorkoutRoutine(r.id);
                     await onReload();
-                    onToast('Routine removed');
+                    onToast(tw.toastRoutineDeleted);
                   }}
                   aria-label={`Delete routine ${r.name}`}
                 >
@@ -358,18 +361,18 @@ export function WorkoutsTab({
         <section className="card">
           <div className="card-header">
             <h2 className="card-title">
-              <Dumbbell size={18} /> {editingId ? 'Edit Workout' : 'Log Workout Session'}
+              <Dumbbell size={18} /> {editingId ? tw.editTitle : tw.newTitle}
             </h2>
             {editingId && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={resetForm}>
-                <X size={15} /> Cancel
+                <X size={15} /> {tw.cancel}
               </button>
             )}
           </div>
 
           <form onSubmit={handleSaveWorkout} className="stack-sm">
             <div className="pill-group">
-              {CATEGORIES.map((c) => (
+              {categories.map((c) => (
                 <button
                   key={c.value}
                   type="button"
@@ -382,11 +385,11 @@ export function WorkoutsTab({
             </div>
 
             <div className="field">
-              <label htmlFor="wk-title">Session Title</label>
+              <label htmlFor="wk-title">{tw.sessionTitle}</label>
               <input
                 id="wk-title"
                 className="input"
-                placeholder="e.g. Push Day — Chest & Shoulders / Zone 2 5K Run"
+                placeholder={tw.sessionTitlePlaceholder}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
@@ -395,7 +398,7 @@ export function WorkoutsTab({
 
             <div className="form-grid-4">
               <div className="field">
-                <label htmlFor="wk-date">Date</label>
+                <label htmlFor="wk-date">{tw.date}</label>
                 <input
                   id="wk-date"
                   type="date"
@@ -406,7 +409,7 @@ export function WorkoutsTab({
                 />
               </div>
               <div className="field">
-                <label htmlFor="wk-time">Time</label>
+                <label htmlFor="wk-time">{tw.time}</label>
                 <input
                   id="wk-time"
                   type="time"
@@ -416,7 +419,7 @@ export function WorkoutsTab({
                 />
               </div>
               <div className="field">
-                <label htmlFor="wk-dur">Duration (min)</label>
+                <label htmlFor="wk-dur">{tw.duration}</label>
                 <input
                   id="wk-dur"
                   type="number"
@@ -427,7 +430,7 @@ export function WorkoutsTab({
                 />
               </div>
               <div className="field">
-                <label htmlFor="wk-burn">Est. Burn (kcal)</label>
+                <label htmlFor="wk-burn">{tw.estBurn}</label>
                 <input
                   id="wk-burn"
                   type="number"
@@ -442,8 +445,10 @@ export function WorkoutsTab({
             {category !== 'cardio' && (
               <div className="surface-inset stack-sm">
                 <div className="row-between">
-                  <strong style={{ fontSize: '0.88rem' }}>Strength Sets (WorkoutSets)</strong>
-                  <span className="tag tag-accent tabular">Volume {liveVolume} kg</span>
+                  <strong style={{ fontSize: '0.88rem' }}>{tw.setsHeader}</strong>
+                  <span className="tag tag-accent tabular">
+                    {tw.volume} {liveVolume} kg
+                  </span>
                 </div>
 
                 <datalist id="known-exercises-list">
@@ -469,11 +474,11 @@ export function WorkoutsTab({
                       >
                         <div className="form-grid-4" style={{ alignItems: 'end', gap: '0.5rem' }}>
                           <div className="field" style={{ gridColumn: 'span 2' }}>
-                            <label>Exercise</label>
+                            <label>{tw.exercise}</label>
                             <input
                               list="known-exercises-list"
                               className="input"
-                              placeholder="e.g. Barbell Bench Press"
+                              placeholder={tw.exercisePlaceholder}
                               value={row.exercise}
                               onChange={(e) => {
                                 const val = e.target.value;
@@ -484,7 +489,7 @@ export function WorkoutsTab({
                             />
                           </div>
                           <div className="field">
-                            <label>Weight (kg)</label>
+                            <label>{tw.weight}</label>
                             <input
                               type="number"
                               step="0.5"
@@ -501,7 +506,7 @@ export function WorkoutsTab({
                             />
                           </div>
                           <div className="field">
-                            <label>Reps</label>
+                            <label>{tw.reps}</label>
                             <input
                               type="number"
                               min="1"
@@ -547,7 +552,7 @@ export function WorkoutsTab({
                                 onClick={() => fillLastWeightForRow(idx, row.exercise)}
                               >
                                 <History size={12} style={{ verticalAlign: '-2px', marginRight: 3 }} />
-                                Last: {lastLatest.weight_kg}kg×{lastLatest.reps}
+                                {tw.lastPrefix} {lastLatest.weight_kg}kg×{lastLatest.reps}
                               </button>
                             )}
                           </div>
@@ -558,7 +563,7 @@ export function WorkoutsTab({
                               className="btn btn-secondary btn-sm"
                               onClick={() => duplicateSetRow(idx)}
                             >
-                              + Add Set
+                              {tw.addSet}
                             </button>
                             {draftSets.length > 1 && (
                               <button
@@ -586,17 +591,17 @@ export function WorkoutsTab({
                   style={{ alignSelf: 'flex-start' }}
                   onClick={() => setDraftSets((prev) => [...prev, makeDraftSet('', '', '10', '')])}
                 >
-                  <Plus size={15} /> Add Exercise
+                  <Plus size={15} /> {tw.addExercise}
                 </button>
               </div>
             )}
 
             <div className="field">
-              <label htmlFor="wk-notes">Session Notes</label>
+              <label htmlFor="wk-notes">{tw.notes}</label>
               <input
                 id="wk-notes"
                 className="input"
-                placeholder="Optional energy, form cues, or PR notes"
+                placeholder={tw.notesPlaceholder}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
@@ -609,7 +614,7 @@ export function WorkoutsTab({
                   className="btn btn-secondary btn-sm"
                   onClick={handleSaveAsRoutine}
                 >
-                  <BookmarkPlus size={15} /> Save as Routine
+                  <BookmarkPlus size={15} /> {tw.saveAsRoutine}
                 </button>
               ) : (
                 <span />
@@ -622,19 +627,19 @@ export function WorkoutsTab({
                 disabled={saving}
               >
                 <Check size={16} />
-                {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Save Workout'}
+                {saving ? tw.saving : editingId ? tw.saveChanges : tw.saveWorkout}
               </button>
             </div>
           </form>
         </section>
 
         <div className="stack">
-          <RestTimer />
+          <RestTimer locale={locale} />
 
           <section className="card">
             <div className="card-header">
               <h2 className="card-title">
-                <TrendingUp size={17} /> Exercise Progression
+                <TrendingUp size={17} /> {tw.progressionTitle}
               </h2>
             </div>
 
@@ -646,7 +651,7 @@ export function WorkoutsTab({
                   onChange={(e) => setSelectedExercise(e.target.value)}
                 >
                   {exerciseNames.length === 0 ? (
-                    <option value="">No exercises logged</option>
+                    <option value="">{tw.noExercises}</option>
                   ) : (
                     exerciseNames.map((ex) => (
                       <option key={ex} value={ex}>
@@ -663,13 +668,13 @@ export function WorkoutsTab({
                     setChartMode(e.target.value as 'estimated1RM' | 'maxWeight' | 'totalVolume')
                   }
                 >
-                  <option value="estimated1RM">Est. 1RM (kg)</option>
-                  <option value="maxWeight">Max Weight (kg)</option>
-                  <option value="totalVolume">Session Volume (kg)</option>
+                  <option value="estimated1RM">{tw.mode1RM}</option>
+                  <option value="maxWeight">{tw.modeMaxWeight}</option>
+                  <option value="totalVolume">{tw.modeVolume}</option>
                 </select>
               </div>
 
-              <ExerciseProgressChart points={exerciseHistory} mode={chartMode} />
+              <ExerciseProgressChart points={exerciseHistory} mode={chartMode} locale={locale} />
             </div>
           </section>
         </div>
@@ -677,12 +682,12 @@ export function WorkoutsTab({
 
       <section className="card">
         <div className="card-header">
-          <h2 className="card-title">Workout History ({sortedWorkouts.length})</h2>
+          <h2 className="card-title">{tw.historyTitle(sortedWorkouts.length)}</h2>
         </div>
 
         {sortedWorkouts.length === 0 ? (
           <div className="surface-inset" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-            No workouts logged yet.
+            {tw.noHistory}
           </div>
         ) : (
           <div>
@@ -698,7 +703,7 @@ export function WorkoutsTab({
                     <div>
                       <div className="row-wrap" style={{ gap: '0.45rem' }}>
                         <span className="tag tag-accent">
-                          {CATEGORIES.find((c) => c.value === w.category)?.label || w.category}
+                          {t.workoutCategories[w.category] || w.category}
                         </span>
                         <span className="mono" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                           {w.date} {w.time}
@@ -713,8 +718,9 @@ export function WorkoutsTab({
                           marginTop: '0.2rem',
                         }}
                       >
-                        {w.duration_min} min · {w.calories_burned} kcal
-                        {w.sets.length > 0 && ` · ${w.sets.length} sets · ${vol} kg vol`}
+                        {w.duration_min} {tw.minUnit} · {w.calories_burned} kcal
+                        {w.sets.length > 0 &&
+                          ` · ${w.sets.length} ${tw.setsUnit} · ${vol} kg ${tw.volUnit}`}
                       </div>
                     </div>
 
@@ -743,12 +749,12 @@ export function WorkoutsTab({
                       <table className="data-table">
                         <thead>
                           <tr>
-                            <th>Exercise</th>
-                            <th>Set</th>
-                            <th>Weight</th>
-                            <th>Reps</th>
+                            <th>{tw.colExercise}</th>
+                            <th>{tw.colSet}</th>
+                            <th>{tw.colWeight}</th>
+                            <th>{tw.colReps}</th>
                             <th>RPE</th>
-                            <th>Notes</th>
+                            <th>{tw.colNotes}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -769,7 +775,8 @@ export function WorkoutsTab({
 
                   {w.notes && (
                     <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                      Notes: {w.notes}
+                      {tw.notesPrefix}
+                      {w.notes}
                     </div>
                   )}
                 </div>
