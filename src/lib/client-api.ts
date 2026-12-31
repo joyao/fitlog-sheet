@@ -756,6 +756,168 @@ function runDemoMealAnalyzer(input: {
   );
 }
 
+const DEMO_ZH_MEALS: Record<
+  string,
+  { name: string; notes: string; items: Array<{ name: string; portion: string }> }
+> = {
+  'meal-demo-1': {
+    name: '超商無糖豆漿 + 茶葉蛋兩顆 + 鮭魚御飯糰',
+    notes: '上班前快速解決',
+    items: [
+      { name: '無糖高纖豆漿', portion: '400ml' },
+      { name: '茶葉蛋', portion: '2 顆' },
+      { name: '鮭魚御飯糰', portion: '1 個' },
+    ],
+  },
+  'meal-demo-2': {
+    name: '香料烤雞胸紫米健康便當',
+    notes: '飯吃一半、青菜少油',
+    items: [
+      { name: '烤雞胸肉', portion: '160g' },
+      { name: '紫米飯（半份）', portion: '120g' },
+      { name: '溏心蛋', portion: '半顆' },
+      { name: '烤地瓜與青花菜青江菜', portion: '1 份' },
+    ],
+  },
+  'meal-demo-3': {
+    name: '雙倍巧克力乳清蛋白',
+    notes: '練前補充',
+    items: [{ name: '分離乳清蛋白', portion: '1 匙 35g' }],
+  },
+  'meal-demo-4': {
+    name: '鮭魚酪梨毛豆波奇碗',
+    notes: '和風醬另外放只加一半',
+    items: [
+      { name: '生食級鮭魚丁', portion: '120g' },
+      { name: '糙米飯', portion: '150g' },
+      { name: '酪梨切片', portion: '50g' },
+      { name: '毛豆、海帶絲與小黃瓜', portion: '1 份' },
+    ],
+  },
+  'meal-demo-5': {
+    name: '自助餐滷雞腿去皮 + 三樣青菜 + 五穀飯',
+    notes: 'AI 文字估算後微調',
+    items: [
+      { name: '滷雞腿（去皮）', portion: '1 隻' },
+      { name: '五穀飯', portion: '1 碗' },
+      { name: '炒時蔬與番茄炒蛋', portion: '3 格' },
+    ],
+  },
+  'meal-demo-6': {
+    name: '清燉牛肉麵（半麵加蛋）',
+    notes: '湯喝一半',
+    items: [
+      { name: '清燉牛腱肉', portion: '120g' },
+      { name: '拉麵（半份）與湯頭', portion: '1 碗' },
+      { name: '滷蛋與燙青菜', portion: '1 份' },
+    ],
+  },
+};
+
+const DEMO_ZH_EXERCISES: Record<string, string> = {
+  'Barbell Bench Press': '槓鈴臥推',
+  'Incline Dumbbell Press': '上斜啞鈴臥推',
+  'Dumbbell Lateral Raise': '啞鈴側平舉',
+  'Cable Tricep Pushdown': '繩索三頭下壓',
+  'Lat Pulldown': '滑輪下拉',
+  'Seated Cable Row': '坐姿划船',
+  'Face Pull': '臉拉 Face Pull',
+  'Dumbbell Bicep Curl': '啞鈴二頭彎舉',
+  'Barbell Back Squat': '槓鈴深蹲',
+  'Romanian Deadlift': '羅馬尼亞硬舉',
+  'Bulgarian Split Squat': '保加利亞分腿蹲',
+  'Seated Leg Curl': '坐姿腿彎舉',
+};
+
+const DEMO_ZH_WORKOUTS: Record<string, { title: string; notes: string }> = {
+  'wk-demo-1': { title: '推日 Push — 胸肩三頭', notes: '臥推狀態很好，最後一組 RPE 8.5' },
+  'wk-demo-2': { title: '拉日 Pull — 背與二頭', notes: '背闊肌感受度佳' },
+  'wk-demo-3': { title: '河濱 Zone 2 慢跑 5K', notes: '平均心率 142 bpm，配速穩定' },
+  'wk-demo-4': { title: '腿日 Leg — 腿臀強化', notes: '深蹲主組加 2.5 kg' },
+  'wk-demo-5': { title: '推日 Push — 上週胸肩', notes: '' },
+};
+
+const DEMO_ZH_SET_NOTES: Record<string, string> = {
+  'New PR': '新突破',
+  'Per hand': '單手重量',
+};
+
+const DEMO_ZH_TEMPLATES: Record<string, { name: string; notes: string }> = {
+  'tpl-1': { name: '雙倍巧克力乳清蛋白（1 匙）', notes: '加水 300ml' },
+  'tpl-2': { name: '超商無糖豆漿 + 水煮蛋兩顆', notes: '高蛋白快速早餐' },
+  'tpl-3': { name: '舒肥雞胸肉（150g）+ 烤地瓜', notes: '減脂萬用組合' },
+  'tpl-4': { name: '無糖美式咖啡 + 希臘優格堅果碗', notes: '' },
+};
+
+const DEMO_ZH_ROUTINES: Record<string, { name: string; notes: string }> = {
+  'rtn-push': { name: '推日課表（胸 / 肩 / 三頭）', notes: '主組組間休息 90–120 秒' },
+  'rtn-pull': { name: '拉日課表（背 / 後三角 / 二頭）', notes: '注重肩胛骨後收控制' },
+  'rtn-legs': { name: '腿日課表（股四頭 / 腿後 / 臀）', notes: '大重量組間休息 120 秒' },
+};
+
+const DEMO_ZH_BODY_NOTES: Record<string, string> = {
+  'Fasted morning weigh-in': '晨起空腹量測',
+  'High-sodium dinner water retention': '前晚聚餐偏鹹水腫',
+};
+
+export function localizeDemoPayload(
+  payload: BootstrapPayload,
+  locale: 'en' | 'zh-TW',
+): BootstrapPayload {
+  if (locale !== 'zh-TW' || payload.status.storageMode !== 'demo') {
+    return payload;
+  }
+
+  return {
+    ...payload,
+    meals: payload.meals.map((m) => {
+      const zh = DEMO_ZH_MEALS[m.id];
+      if (!zh) return m;
+      return {
+        ...m,
+        name: zh.name,
+        notes: zh.notes,
+        items: m.items.map((it, idx) =>
+          zh.items[idx] ? { ...it, name: zh.items[idx].name, portion: zh.items[idx].portion } : it,
+        ),
+      };
+    }),
+    mealTemplates: payload.mealTemplates.map((t) => {
+      const zh = DEMO_ZH_TEMPLATES[t.id];
+      return zh ? { ...t, name: zh.name, notes: zh.notes } : t;
+    }),
+    workouts: payload.workouts.map((w) => {
+      const zh = DEMO_ZH_WORKOUTS[w.id];
+      return {
+        ...w,
+        title: zh ? zh.title : w.title,
+        notes: zh ? zh.notes : w.notes,
+        sets: w.sets.map((s) => ({
+          ...s,
+          exercise: DEMO_ZH_EXERCISES[s.exercise] || s.exercise,
+          notes: DEMO_ZH_SET_NOTES[s.notes] || s.notes,
+        })),
+      };
+    }),
+    workoutRoutines: payload.workoutRoutines.map((r) => {
+      const zh = DEMO_ZH_ROUTINES[r.id];
+      return {
+        ...r,
+        name: zh ? zh.name : r.name,
+        notes: zh ? zh.notes : r.notes,
+        exercises: r.exercises.map((ex) => ({
+          ...ex,
+          exercise: DEMO_ZH_EXERCISES[ex.exercise] || ex.exercise,
+        })),
+      };
+    }),
+    bodyMetrics: payload.bodyMetrics.map((b) => ({
+      ...b,
+      notes: DEMO_ZH_BODY_NOTES[b.notes] || b.notes,
+    })),
+  };
+}
+
 export const clientApi = {
   async loadBootstrap(): Promise<BootstrapPayload> {
     const cfg = getConnectionConfig();

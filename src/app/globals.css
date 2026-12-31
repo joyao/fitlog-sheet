@@ -903,6 +903,14 @@ a:hover {
   font-weight: 600;
 }
 
+.tag {
+  white-space: nowrap;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
 .quick-actions {
   display: flex;
   flex-wrap: wrap;
@@ -922,6 +930,20 @@ a:hover {
   gap: 0.75rem;
 }
 
+.macro-inputs-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.desktop-only {
+  display: block;
+}
+
+.mobile-only {
+  display: none;
+}
+
 .app-shell {
   overflow-x: clip;
 }
@@ -933,7 +955,8 @@ a:hover {
 .grid-main-side > *,
 .form-grid-2 > *,
 .form-grid-3 > *,
-.form-grid-4 > * {
+.form-grid-4 > *,
+.macro-inputs-3 > * {
   min-width: 0;
 }
 
@@ -946,11 +969,13 @@ a:hover {
 }
 
 @media (max-width: 760px) {
-  .desktop-nav {
+  .desktop-nav,
+  .desktop-only {
     display: none;
   }
 
-  .mobile-nav {
+  .mobile-nav,
+  .mobile-only {
     display: block;
   }
 
@@ -999,6 +1024,10 @@ a:hover {
 
   .form-grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mobile-stack-1 {
+    grid-template-columns: 1fr !important;
   }
 
   .main-content {
@@ -1055,8 +1084,8 @@ a:hover {
   }
 
   .meal-thumb {
-    width: 62px;
-    height: 62px;
+    width: 60px;
+    height: 60px;
   }
 
   /* Prevent iOS Safari zoom on input focus */
@@ -1064,7 +1093,7 @@ a:hover {
   .select,
   .textarea {
     font-size: 16px;
-    padding: 0.58rem 0.72rem;
+    padding: 0.55rem 0.68rem;
   }
 
   .toast {

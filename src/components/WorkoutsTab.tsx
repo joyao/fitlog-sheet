@@ -85,7 +85,7 @@ export function WorkoutsTab({
   const [caloriesBurned, setCaloriesBurned] = useState('300');
   const [notes, setNotes] = useState('');
   const [draftSets, setDraftSets] = useState<DraftSetRow[]>([
-    makeDraftSet('Barbell Bench Press', '65', '8', '8'),
+    makeDraftSet(locale === 'zh-TW' ? '槓鈴臥推' : 'Barbell Bench Press', '65', '8', '8'),
   ]);
   const [saving, setSaving] = useState(false);
 
@@ -644,7 +644,7 @@ export function WorkoutsTab({
             </div>
 
             <div className="stack-sm">
-              <div className="form-grid-2">
+              <div className="form-grid-2 mobile-stack-1">
                 <select
                   className="select"
                   value={activeChartExercise}
@@ -699,8 +699,8 @@ export function WorkoutsTab({
                   className="list-item"
                   style={{ flexDirection: 'column', gap: '0.6rem' }}
                 >
-                  <div className="row-between" style={{ width: '100%' }}>
-                    <div>
+                  <div className="row-between" style={{ width: '100%', alignItems: 'flex-start' }}>
+                    <div style={{ minWidth: 0 }}>
                       <div className="row-wrap" style={{ gap: '0.45rem' }}>
                         <span className="tag tag-accent">
                           {t.workoutCategories[w.category] || w.category}
@@ -708,14 +708,16 @@ export function WorkoutsTab({
                         <span className="mono" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                           {w.date} {w.time}
                         </span>
-                        <strong>{w.title}</strong>
+                      </div>
+                      <div style={{ fontWeight: 650, fontSize: '0.96rem', marginTop: '0.25rem' }}>
+                        {w.title}
                       </div>
                       <div
                         className="tabular"
                         style={{
                           fontSize: '0.82rem',
                           color: 'var(--text-secondary)',
-                          marginTop: '0.2rem',
+                          marginTop: '0.15rem',
                         }}
                       >
                         {w.duration_min} {tw.minUnit} · {w.calories_burned} kcal
@@ -724,10 +726,11 @@ export function WorkoutsTab({
                       </div>
                     </div>
 
-                    <div className="row" style={{ gap: '0.35rem' }}>
+                    <div className="row" style={{ gap: '0.35rem', flexShrink: 0 }}>
                       <button
                         type="button"
                         className="btn-icon"
+                        style={{ width: 32, height: 32 }}
                         onClick={() => startEditWorkout(w)}
                         aria-label={`Edit ${w.title}`}
                       >
@@ -736,6 +739,7 @@ export function WorkoutsTab({
                       <button
                         type="button"
                         className="btn-icon"
+                        style={{ width: 32, height: 32 }}
                         onClick={() => handleDeleteWorkout(w)}
                         aria-label={`Delete ${w.title}`}
                       >
@@ -745,32 +749,65 @@ export function WorkoutsTab({
                   </div>
 
                   {w.sets.length > 0 && (
-                    <div className="table-wrap" style={{ width: '100%' }}>
-                      <table className="data-table">
-                        <thead>
-                          <tr>
-                            <th>{tw.colExercise}</th>
-                            <th>{tw.colSet}</th>
-                            <th>{tw.colWeight}</th>
-                            <th>{tw.colReps}</th>
-                            <th>RPE</th>
-                            <th>{tw.colNotes}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {w.sets.map((s) => (
-                            <tr key={s.id}>
-                              <td style={{ fontWeight: 600 }}>{s.exercise}</td>
-                              <td className="mono">#{s.set_no}</td>
-                              <td className="tabular">{s.weight_kg} kg</td>
-                              <td className="tabular">{s.reps}</td>
-                              <td className="tabular">{s.rpe ?? '—'}</td>
-                              <td style={{ color: 'var(--text-muted)' }}>{s.notes || '—'}</td>
+                    <>
+                      <div className="table-wrap desktop-only" style={{ width: '100%' }}>
+                        <table className="data-table">
+                          <thead>
+                            <tr>
+                              <th>{tw.colExercise}</th>
+                              <th>{tw.colSet}</th>
+                              <th>{tw.colWeight}</th>
+                              <th>{tw.colReps}</th>
+                              <th>RPE</th>
+                              <th>{tw.colNotes}</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                          </thead>
+                          <tbody>
+                            {w.sets.map((s) => (
+                              <tr key={s.id}>
+                                <td style={{ fontWeight: 600 }}>{s.exercise}</td>
+                                <td className="mono">#{s.set_no}</td>
+                                <td className="tabular">{s.weight_kg} kg</td>
+                                <td className="tabular">{s.reps}</td>
+                                <td className="tabular">{s.rpe ?? '—'}</td>
+                                <td style={{ color: 'var(--text-muted)' }}>{s.notes || '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <div className="mobile-only stack-sm" style={{ width: '100%', gap: '0.45rem' }}>
+                        {w.sets.map((s) => (
+                          <div
+                            key={s.id}
+                            className="surface-inset row-between"
+                            style={{ padding: '0.55rem 0.75rem', fontSize: '0.82rem' }}
+                          >
+                            <div style={{ minWidth: 0 }}>
+                              <strong style={{ fontWeight: 600 }}>{s.exercise}</strong>{' '}
+                              <span className="mono" style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
+                                #{s.set_no}
+                              </span>
+                              {s.notes && (
+                                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                                  {s.notes}
+                                </div>
+                              )}
+                            </div>
+                            <div className="tabular nowrap" style={{ fontWeight: 600 }}>
+                              {s.weight_kg} kg × {s.reps}
+                              {s.rpe ? (
+                                <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
+                                  {' '}
+                                  · RPE {s.rpe}
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </>
                   )}
 
                   {w.notes && (

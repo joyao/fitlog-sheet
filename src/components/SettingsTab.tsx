@@ -150,7 +150,7 @@ export function SettingsTab({
               </div>
             </div>
 
-            <div className="form-grid-3">
+            <div className="macro-inputs-3">
               <div className="field">
                 <label htmlFor="goal-p">{ts.protein}</label>
                 <input

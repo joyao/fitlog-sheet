@@ -355,7 +355,7 @@ export function BodyTrendChart({
             />
             <text
               x={width - pad.right}
-              y={yAt(targetValue) - 5}
+              y={yAt(targetValue) - 8}
               textAnchor="end"
               fontSize="10.5"
               fontWeight="600"
@@ -422,13 +422,15 @@ export function BodyTrendChart({
           padding: '0.45rem 0.75rem',
           background: 'var(--bg-subtle)',
           borderRadius: '8px',
-          fontSize: '0.8rem',
+          fontSize: '0.78rem',
+          flexWrap: 'wrap',
+          gap: '0.35rem 0.75rem',
         }}
       >
         {hovered !== null && valid[hovered] ? (
           <>
-            <strong>{valid[hovered].date}</strong>
-            <span className="tabular">
+            <strong className="nowrap">{valid[hovered].date}</strong>
+            <span className="tabular nowrap">
               {tc.daily} <strong>{valid[hovered].raw} {unit}</strong> · {tc.avg7d}{' '}
               <strong>{valid[hovered].ma7} {unit}</strong>
             </span>
@@ -436,7 +438,7 @@ export function BodyTrendChart({
         ) : (
           <>
             <span style={{ color: 'var(--text-muted)' }}>{tc.legendBody}</span>
-            <span className="tabular">
+            <span className="tabular nowrap">
               {tc.latestAvg} <strong>{valid[valid.length - 1].ma7} {unit}</strong>
             </span>
           </>

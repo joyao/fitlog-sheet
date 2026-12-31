@@ -771,7 +771,8 @@ export function MealsTab({
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{tpl.name}</div>
                       <div className="tabular" style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                        {tpl.calories} kcal · P {tpl.protein_g}g · C {tpl.carbs_g}g · F {tpl.fat_g}g
+                        {tpl.calories} kcal · {tm.macroShortP} {tpl.protein_g}g · {tm.macroShortC}{' '}
+                        {tpl.carbs_g}g · {tm.macroShortF} {tpl.fat_g}g
                       </div>
                     </div>
                     <div className="row" style={{ gap: '0.35rem', flexShrink: 0 }}>
@@ -816,8 +817,43 @@ export function MealsTab({
         ) : (
           <div>
             {dayMeals.map((meal) => (
-              <div key={meal.id} className="list-item">
-                <div className="row" style={{ alignItems: 'flex-start', flex: 1, minWidth: 0 }}>
+              <div
+                key={meal.id}
+                className="list-item"
+                style={{ flexDirection: 'column', gap: '0.55rem' }}
+              >
+                <div className="row-between" style={{ width: '100%' }}>
+                  <div className="row-wrap" style={{ gap: '0.4rem' }}>
+                    <span className="tag tag-accent">
+                      {t.mealTypes[meal.meal_type] || meal.meal_type}
+                    </span>
+                    <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      {meal.time}
+                    </span>
+                  </div>
+                  <div className="row" style={{ gap: '0.35rem', flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      style={{ width: 30, height: 30 }}
+                      onClick={() => startEditMeal(meal)}
+                      aria-label={`Edit ${meal.name}`}
+                    >
+                      <Edit3 size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      style={{ width: 30, height: 30 }}
+                      onClick={() => handleDeleteMeal(meal)}
+                      aria-label={`Delete ${meal.name}`}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="row" style={{ alignItems: 'flex-start', width: '100%', gap: '0.75rem' }}>
                   {meal.photo_ref && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -827,51 +863,26 @@ export function MealsTab({
                       onClick={() => setLightboxUrl(resolvePhotoSrc(meal.photo_ref))}
                     />
                   )}
-                  <div style={{ minWidth: 0 }}>
-                    <div className="row-wrap" style={{ gap: '0.4rem', marginBottom: '0.2rem' }}>
-                      <span className="tag tag-accent">
-                        {t.mealTypes[meal.meal_type] || meal.meal_type}
-                      </span>
-                      <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                        {meal.time}
-                      </span>
-                      <strong style={{ fontSize: '0.98rem' }}>{meal.name}</strong>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 650, fontSize: '0.96rem', marginBottom: '0.2rem' }}>
+                      {meal.name}
                     </div>
-                    <div className="tabular" style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                      <strong>{meal.calories} kcal</strong> · P {meal.protein_g}g · C {meal.carbs_g}g · F{' '}
-                      {meal.fat_g}g
+                    <div className="tabular" style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                      <strong>{meal.calories} kcal</strong> · {tm.macroShortP} {meal.protein_g}g ·{' '}
+                      {tm.macroShortC} {meal.carbs_g}g · {tm.macroShortF} {meal.fat_g}g
                     </div>
                     {meal.items && meal.items.length > 0 && (
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-                        {meal.items.map((it) => `${it.name} (${it.portion})`).join(', ')}
+                      <div style={{ fontSize: '0.77rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                        {meal.items.map((it) => `${it.name} (${it.portion})`).join('、')}
                       </div>
                     )}
                     {meal.notes && (
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                      <div style={{ fontSize: '0.77rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
                         {tm.notesPrefix}
                         {meal.notes}
                       </div>
                     )}
                   </div>
-                </div>
-
-                <div className="row" style={{ gap: '0.35rem', flexShrink: 0 }}>
-                  <button
-                    type="button"
-                    className="btn-icon"
-                    onClick={() => startEditMeal(meal)}
-                    aria-label={`Edit ${meal.name}`}
-                  >
-                    <Edit3 size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-icon"
-                    onClick={() => handleDeleteMeal(meal)}
-                    aria-label={`Delete ${meal.name}`}
-                  >
-                    <Trash2 size={15} />
-                  </button>
                 </div>
               </div>
             ))}

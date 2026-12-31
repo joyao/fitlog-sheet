@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Dumbbell,
@@ -13,7 +13,7 @@ import {
   Sun,
   Utensils,
 } from 'lucide-react';
-import { clientApi } from '@/lib/client-api';
+import { clientApi, localizeDemoPayload } from '@/lib/client-api';
 import {
   detectInitialLocale,
   LOCALE_STORAGE_KEY,
@@ -38,6 +38,15 @@ export function FitLogApp() {
   const [toast, setToast] = useState<string | null>(null);
 
   const t = TRANSLATIONS[locale];
+  const localizedData = useMemo(
+    () => (data ? localizeDemoPayload(data, locale) : null),
+    [data, locale],
+  );
+
+  const switchTab = useCallback((tab: TabKey) => {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
 
   const navItems: Array<{
     key: TabKey;
@@ -125,7 +134,7 @@ export function FitLogApp() {
                 type="button"
                 id={`nav-desktop-${key}`}
                 className={`nav-tab ${activeTab === key ? 'active' : ''}`}
-                onClick={() => setActiveTab(key)}
+                onClick={() => switchTab(key)}
               >
                 <Icon size={16} />
                 {label}
@@ -136,13 +145,15 @@ export function FitLogApp() {
           <div className="topbar-actions">
             <button
               type="button"
-              className={`status-chip ${data?.status.storageMode === 'google-sheets' ? 'live' : 'demo'}`}
-              onClick={() => setActiveTab('settings')}
+              className={`status-chip ${localizedData?.status.storageMode === 'google-sheets' ? 'live' : 'demo'}`}
+              onClick={() => switchTab('settings')}
               title={t.nav.settings}
             >
               <span className="status-dot" />
               <span className="status-text-long">
-                {data?.status.storageMode === 'google-sheets' ? t.status.sheets : t.status.demo}
+                {localizedData?.status.storageMode === 'google-sheets'
+                  ? t.status.sheets
+                  : t.status.demo}
               </span>
             </button>
 
@@ -188,7 +199,7 @@ export function FitLogApp() {
       </header>
 
       <main className="main-content">
-        {!data ? (
+        {!localizedData ? (
           <div
             className="card"
             style={{ textAlign: 'center', padding: '3rem 1.5rem', color: 'var(--text-muted)' }}
@@ -198,24 +209,39 @@ export function FitLogApp() {
         ) : (
           <>
             {activeTab === 'overview' && (
-              <OverviewTab data={data} locale={locale} onNavigate={(tab) => setActiveTab(tab)} />
+              <OverviewTab data={localizedData} locale={locale} onNavigate={switchTab} />
             )}
             {activeTab === 'meals' && (
-              <MealsTab data={data} locale={locale} onReload={reloadData} onToast={showToast} />
+              <MealsTab
+                data={localizedData}
+                locale={locale}
+                onReload={reloadData}
+                onToast={showToast}
+              />
             )}
             {activeTab === 'workouts' && (
-              <WorkoutsTab data={data} locale={locale} onReload={reloadData} onToast={showToast} />
+              <WorkoutsTab
+                data={localizedData}
+                locale={locale}
+                onReload={reloadData}
+                onToast={showToast}
+              />
             )}
             {activeTab === 'body' && (
               <BodyMetricsTab
-                data={data}
+                data={localizedData}
                 locale={locale}
                 onReload={reloadData}
                 onToast={showToast}
               />
             )}
             {activeTab === 'settings' && (
-              <SettingsTab data={data} locale={locale} onReload={reloadData} onToast={showToast} />
+              <SettingsTab
+                data={localizedData}
+                locale={locale}
+                onReload={reloadData}
+                onToast={showToast}
+              />
             )}
           </>
         )}
@@ -229,7 +255,7 @@ export function FitLogApp() {
               type="button"
               id={`nav-mobile-${key}`}
               className={`mobile-nav-btn ${activeTab === key ? 'active' : ''}`}
-              onClick={() => setActiveTab(key)}
+              onClick={() => switchTab(key)}
             >
               <Icon size={19} />
               <span>{label}</span>
